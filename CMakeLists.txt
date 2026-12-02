@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 # The single source of the mod's version. vcpkg.json and CHANGELOG.md must agree with it, which the CI checks.
-project(MirrorMod VERSION 1.0.0 LANGUAGES CXX RC)
+project(MirrorMod VERSION 1.1.0 LANGUAGES CXX RC)
 
 # Appended to the version shown in the mod and in the DLL's properties, such as "-dev.12+3f2a1bc" for CI builds.
 # Empty for releases.
@@ -31,6 +31,7 @@ add_library(MirrorModCore STATIC
     src/audio/AudioHooks.h
     src/core/GameHooks.cpp
     src/core/GameHooks.h
+    src/core/GameVersions.h
     src/core/GameMemory.cpp
     src/core/GameMemory.h
     src/core/Hotkey.cpp

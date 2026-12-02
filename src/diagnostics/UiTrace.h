@@ -11,7 +11,7 @@
  * Purely observing: arguments are read and passed on unchanged.
  *
  * The result is one file with a section per kind of call. It is rewritten every few seconds while recording.
- * The hook sites are specific to game version 3.290.1.0, see GameHooks.
+ * The hook sites are specific to the game versions in GameVersions, see GameHooks.
  */
 namespace UiTrace {
     /** Describes a typed engine object (a ZObjectRef) that a UI call received. Never throws. */

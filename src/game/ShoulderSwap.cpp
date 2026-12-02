@@ -32,7 +32,7 @@ namespace {
     constexpr size_t c_CameraSidePosition = 0x8DC;
 
     // The end of the game's own swap handler, which contains every offset of the camera used here.
-    constexpr uintptr_t c_SwapCodeRva = 0x2FE8D3;
+    constexpr GameVersions::Rva c_SwapCodeRva = { 0x2FE8D3, 0x318C53 };
     const uint8_t c_SwapCode[] = {
         0x48, 0x8B, 0x83, 0xB0, 0x13, 0x00, 0x00, 0x48, 0x8B, 0x88, 0xD8, 0x02, 0x00, 0x00, 0x0F, 0xB6, 0x81, 0x34, 0x08, 0x00, 0x00,
         0x84, 0xC0, 0xC6, 0x81, 0x71, 0x07, 0x00, 0x00, 0x00, 0x41, 0x0F, 0x94, 0xC0, 0x41, 0x3A, 0xC0, 0x74, 0x40, 0x48, 0x8B, 0x41,
@@ -50,7 +50,18 @@ namespace {
 }
 
 bool ShoulderSwap::IsCompatible(const void* p_Module) {
-    return p_Module != nullptr && GameHooks::CodeMatches(static_cast<const uint8_t*>(p_Module) + c_SwapCodeRva, c_SwapCode, sizeof(c_SwapCode));
+    if (p_Module == nullptr) {
+        return false;
+    }
+
+    // The code carries every offset used here, so finding it unchanged in any known version is enough.
+    for (const uintptr_t s_Rva : c_SwapCodeRva) {
+        if (GameHooks::CodeMatches(static_cast<const uint8_t*>(p_Module) + s_Rva, c_SwapCode, sizeof(c_SwapCode))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool ShoulderSwap::GetState(const void* p_Hero, State* p_State) {

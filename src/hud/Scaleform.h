@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <cstring>
 
-/** The layouts of Scaleform's types and of the game's UI controls, as used by game version 3.290.1.0. */
+/** The layouts of Scaleform's types and of the game's UI controls, the same in all versions in GameVersions. */
 namespace Scaleform {
     // GFx::Value.
     constexpr size_t c_ValueSize = 0x30;

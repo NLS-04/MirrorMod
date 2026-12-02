@@ -10,9 +10,12 @@
 #include <cstring>
 
 namespace {
-    // The function raising the engine's named events, and the name it receives. Game version 3.290.1.0.
-    constexpr uintptr_t c_RaiseEventRva = 0xF0F7C0;
-    constexpr uintptr_t c_LoadScreenGoneNameRva = 0x1D4D370;
+    // The function raising the engine's named events, and the name it receives. One address per version in GameVersions.
+    constexpr GameVersions::Rva c_RaiseEventRva = { 0xF0F7C0, 0xF16060 };
+    constexpr GameVersions::Rva c_LoadScreenGoneNameRva = { 0x1D4D370, 0x1D55970 };
+
+    // The dispatcher's fourth instruction loads a constant from an address that moves with every version.
+    constexpr size_t c_RaiseEventSignatureSize = 13;
     constexpr size_t c_ZStringChars = 0x8;
 
     const char c_LoadScreenGoneName[] = "LoadScreenGone";
@@ -38,8 +41,8 @@ namespace {
     const GameHooks::Site c_Sites[] = {
         {
             "named event dispatcher", c_RaiseEventRva,
-            { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x0F, 0x10, 0x05, 0x9F, 0x90, 0x44 },
-            reinterpret_cast<void*>(&RaiseEventDetour), reinterpret_cast<void**>(&g_RaiseEvent)
+            { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x0F, 0x10, 0x05 },
+            reinterpret_cast<void*>(&RaiseEventDetour), reinterpret_cast<void**>(&g_RaiseEvent), c_RaiseEventSignatureSize
         },
     };
 
@@ -51,18 +54,20 @@ bool SceneEvents::Prepare(void* p_Module, std::string* p_Error) {
         return true;
     }
 
-    const auto* s_Name = static_cast<const char*>(p_Module) + c_LoadScreenGoneNameRva;
+    for (size_t s_Version = 0; s_Version < GameVersions::Count; ++s_Version) {
+        const auto* s_Name = static_cast<const char*>(p_Module) + c_LoadScreenGoneNameRva[s_Version];
 
-    if (!GameHooks::CodeMatches(s_Name, reinterpret_cast<const uint8_t*>(c_LoadScreenGoneName), sizeof(c_LoadScreenGoneName))) {
-        if (p_Error) {
-            *p_Error = "The name of the load screen event does not match this game version";
+        if (GameHooks::CodeMatches(s_Name, reinterpret_cast<const uint8_t*>(c_LoadScreenGoneName), sizeof(c_LoadScreenGoneName))) {
+            g_LoadScreenGoneChars = s_Name;
+            return g_Hooks.Prepare(p_Module, p_Error, s_Version);
         }
-
-        return false;
     }
 
-    g_LoadScreenGoneChars = s_Name;
-    return g_Hooks.Prepare(p_Module, p_Error);
+    if (p_Error) {
+        *p_Error = "The name of the load screen event does not match this game version";
+    }
+
+    return false;
 }
 
 bool SceneEvents::Install(std::string* p_Error) {

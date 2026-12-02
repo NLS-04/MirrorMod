@@ -13,6 +13,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <regex>
 #include <sstream>
@@ -135,8 +136,11 @@ namespace {
         int s_Target = 0;
         void* s_Original = nullptr;
 
+        GameVersions::Rva s_Rva;
+        s_Rva.fill(0x100);
+
         const GameHooks::Site s_Sites[] = {
-            { "test site", 0x100, { 0x48, 0x89 }, &s_Target, &s_Original },
+            { "test site", s_Rva, { 0x48, 0x89 }, &s_Target, &s_Original },
         };
 
         GameHooks::HookSet s_Hooks(s_Sites);
@@ -147,6 +151,58 @@ namespace {
         Check(!s_Hooks.IsPrepared() && !s_Hooks.Enable(&s_Error), "nothing can be enabled afterwards");
 
         Check(!GameHooks::CodeMatches(reinterpret_cast<const void*>(0x10), s_FakeModule.data(), 4), "unreadable code does not match, and does not crash");
+    }
+
+    void TestVersionChoice() {
+        std::vector<uint8_t> s_FakeModule(0x1000);
+        int s_Target = 0;
+        void* s_Original = nullptr;
+
+        // Each version has the function at its own address, and only the newest one's is present.
+        GameVersions::Rva s_Rva;
+
+        for (size_t i = 0; i < GameVersions::Count; ++i) {
+            s_Rva[i] = 0x100 + i * 0x40;
+        }
+
+        const uint8_t s_Code[] = { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57 };
+        const size_t s_Newest = GameVersions::Count - 1;
+        memcpy(s_FakeModule.data() + s_Rva[s_Newest], s_Code, sizeof(s_Code));
+
+        const GameHooks::Site s_Sites[] = {
+            { "test site", s_Rva, { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57 }, &s_Target, &s_Original },
+        };
+
+        Check(GameHooks::FindVersion(s_FakeModule.data(), s_Sites) == s_Newest, "the version whose code matches is chosen");
+
+        // The rest of the signature is zero, which the module has after the code too. A shorter comparison skips it.
+        const GameHooks::Site s_Short[] = {
+            { "short site", s_Rva, { 0x48, 0x89, 0x5C, 0xFF }, &s_Target, &s_Original, 3 },
+        };
+
+        Check(GameHooks::FindVersion(s_FakeModule.data(), s_Short) == s_Newest, "only the given part of a signature is compared");
+
+        memset(s_FakeModule.data() + s_Rva[s_Newest], 0xCC, sizeof(s_Code));
+        Check(GameHooks::FindVersion(s_FakeModule.data(), s_Sites) == GameHooks::c_AnyVersion, "no version matches changed code");
+
+        memcpy(s_FakeModule.data() + s_Rva[s_Newest], s_Code, sizeof(s_Code));
+
+        void* s_Address = nullptr;
+        const GameHooks::Import s_Imports[] = {
+            { "test import", s_Rva, { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57 }, &s_Address },
+        };
+
+        std::string s_Error;
+        Check(GameHooks::ResolveImports(s_FakeModule.data(), s_Imports, s_Newest, &s_Error), "an import resolves for its version");
+        Check(s_Address == s_FakeModule.data() + s_Rva[s_Newest], "and points at that version's address");
+
+        if (s_Newest > 0) {
+            s_Address = nullptr;
+            Check(!GameHooks::ResolveImports(s_FakeModule.data(), s_Imports, 0, &s_Error) && s_Address == nullptr, "but not for another version");
+            Check(Contains(s_Error, "test import") && Contains(s_Error, "does not match"), "the error names the import");
+        }
+
+        Check(!GameHooks::ResolveImports(s_FakeModule.data(), s_Imports, GameHooks::c_AnyVersion, &s_Error), "imports need a chosen version");
     }
 
     void TestVtableHook() {
@@ -172,6 +228,7 @@ int main() {
     TestCapture();
     TestLog();
     TestVersionRefusal();
+    TestVersionChoice();
     TestVtableHook();
 
     return Finish();

@@ -4,6 +4,15 @@ All notable changes to MirrorMod are listed here. The format follows [Keep a Cha
 
 The section of a version is used as the notes of its GitHub release, so every version needs one before it is released.
 
+## [1.1.0] - 2026-12-02
+
+Built against ZHM Mod SDK v4.2.1, for game versions 3.290.1.0 and 3.300.0.0.
+
+### Added
+
+- Support for game version 3.300.0.0. The HUD corrections, the minimap, the map in the pause menu, the shoulder swap and the end of the loading screen work again there, after the update had switched them off.
+- One build of the mod supports several game versions. Each part recognises the version by the game's code and uses the matching addresses.
+
 ## [1.0.0] - 2026-11-25
 
 First release, built against ZHM Mod SDK v4.2.1 for game version 3.290.1.0.

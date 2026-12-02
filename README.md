@@ -8,6 +8,7 @@ A mirror mode for HITMAN: World of Assassination, built as a [ZHM Mod SDK](https
 
 | MirrorMod | ZHM Mod SDK | Game version |
 |---|---|---|
+| 1.1.0 | v4.2.1 | 3.290.1.0, 3.300.0.0 |
 | 1.0.0 | v4.2.1 | 3.290.1.0 |
 
 Use it offline or with [Peacock](https://thepeacockproject.org/).
@@ -85,7 +86,7 @@ Valid values for `toggle_key`: `A`-`Z`, `0`-`9`, `F1`-`F24`, `Numpad0`-`Numpad9`
 - Some icons on the vertically mirrored pause menu map, such as the briefcase, are upside down.
 - The audio swap applies to all sound of the game, including menus.
 - Menus with a 3D background are mirrored.
-- The mod works only with the game version in the table above. After a game update, the affected parts switch themselves off instead of crashing, until the mod is updated.
+- The mod works only with the game versions in the table above. After a game update, the affected parts switch themselves off instead of crashing, until the mod is updated.
 - Switch the mod off before unloading it in the SDK menu, since GPU work may still be in flight.
 
 ## Troubleshooting
@@ -208,7 +209,7 @@ The `Developer` section of the mod's window offers more, none of it stored betwe
 
 ## Supporting a new game version
 
-All addresses are relative to the game's executable and listed next to their use. Each hooked or called function comes with its first bytes, which are compared before anything is hooked, so a game update switches the affected part off instead of crashing. To port the mod, find the same functions again and update their addresses and bytes. `Record UI trace` shows which game code writes which UI values. Update the compatibility table at the top of this README afterwards.
+All addresses are relative to the game's executable and listed next to their use, one per known game version in the order of `src/core/GameVersions.h`. Each hooked or called function comes with its first bytes. Every group of hooks takes the version whose bytes all match, so the mod supports several versions at once, and an unknown one switches the affected part off instead of crashing. To support a new version, add it to `GameVersions.h` and give every address a value for it: functions usually only move, and the return addresses inside them move by the same amount. `Record UI trace` shows which game code writes which UI values. Update the compatibility table at the top of this README afterwards.
 
 ## Versioning
 

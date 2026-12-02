@@ -9,10 +9,10 @@
  * Moves the third person camera to 47's other shoulder without the blend the game plays on a key press.
  *
  * The world is mirrored, so the shoulder the camera looks over appears on the other side of the screen.
- * The field offsets are specific to game version 3.290.1.0, which IsCompatible verifies.
+ * The field offsets were taken from the game versions in GameVersions, which IsCompatible verifies.
  */
 namespace ShoulderSwap {
-    /** Compares the game's own shoulder swap code with the version the offsets were taken from. */
+    /** Compares the game's own shoulder swap code with the versions the offsets were taken from. */
     bool IsCompatible(const void* p_Module);
 
     struct State {

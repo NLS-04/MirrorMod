@@ -5,6 +5,7 @@
 
 #include "hud/Scaleform.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -16,8 +17,11 @@
  * stay readable. Since the engine keeps moving, rotating and zooming the container, its later writes are corrected too.
  */
 namespace MapMirror {
-    /** Creates the hooks without enabling them. p_SetDisplayInfo has to be the original, unhooked setter. */
-    bool Prepare(void* p_Module, Scaleform::SetDisplayInfo_t p_SetDisplayInfo, std::string* p_Error);
+    /**
+     * Creates the hooks without enabling them, for the game version HudMirror's hooks were prepared for.
+     * p_SetDisplayInfo has to be the original, unhooked setter.
+     */
+    bool Prepare(void* p_Module, size_t p_Version, Scaleform::SetDisplayInfo_t p_SetDisplayInfo, std::string* p_Error);
     bool Enable(std::string* p_Error);
     void Remove();
 

@@ -50,6 +50,21 @@ namespace {
     std::string VersionMismatch(const char* p_Label, uintptr_t p_Rva) {
         return std::format("{} at {:#x} does not match this game version", p_Label, p_Rva);
     }
+
+    bool SiteMatches(const uint8_t* p_Base, const GameHooks::Site& p_Site, size_t p_Version) {
+        return GameHooks::CodeMatches(p_Base + p_Site.m_Rva[p_Version], p_Site.m_Signature, p_Site.m_SignatureSize);
+    }
+
+    /** The first site whose code does not match the version. */
+    const GameHooks::Site* FirstMismatch(const uint8_t* p_Base, std::span<const GameHooks::Site> p_Sites, size_t p_Version) {
+        for (const GameHooks::Site& s_Site : p_Sites) {
+            if (!SiteMatches(p_Base, s_Site, p_Version)) {
+                return &s_Site;
+            }
+        }
+
+        return nullptr;
+    }
 }
 
 bool GameHooks::CodeMatches(const void* p_Code, const uint8_t* p_Signature, size_t p_Size) {
@@ -61,48 +76,74 @@ bool GameHooks::CodeMatches(const void* p_Code, const uint8_t* p_Signature, size
     }
 }
 
-bool GameHooks::ResolveImports(void* p_Module, std::span<const Import> p_Imports, std::string* p_Error) {
+size_t GameHooks::FindVersion(const void* p_Module, std::span<const Site> p_Sites) {
+    const auto* s_Base = static_cast<const uint8_t*>(p_Module);
+
+    for (size_t s_Version = 0; s_Version < GameVersions::Count; ++s_Version) {
+        if (FirstMismatch(s_Base, p_Sites, s_Version) == nullptr) {
+            return s_Version;
+        }
+    }
+
+    return c_AnyVersion;
+}
+
+bool GameHooks::ResolveImports(void* p_Module, std::span<const Import> p_Imports, size_t p_Version, std::string* p_Error) {
     auto* s_Base = static_cast<uint8_t*>(p_Module);
 
+    if (p_Version >= GameVersions::Count) {
+        return Fail(p_Error, "No game version was chosen for the imports");
+    }
+
     for (const Import& s_Import : p_Imports) {
-        if (!CodeMatches(s_Base + s_Import.m_Rva, s_Import.m_Signature, c_SignatureSize)) {
-            return Fail(p_Error, VersionMismatch(s_Import.m_Label, s_Import.m_Rva));
+        if (!CodeMatches(s_Base + s_Import.m_Rva[p_Version], s_Import.m_Signature, c_SignatureSize)) {
+            return Fail(p_Error, VersionMismatch(s_Import.m_Label, s_Import.m_Rva[p_Version]));
         }
     }
 
     for (const Import& s_Import : p_Imports) {
-        *s_Import.m_Address = s_Base + s_Import.m_Rva;
+        *s_Import.m_Address = s_Base + s_Import.m_Rva[p_Version];
     }
 
     return true;
 }
 
-bool GameHooks::HookSet::Prepare(void* p_Module, std::string* p_Error) {
+bool GameHooks::HookSet::Prepare(void* p_Module, std::string* p_Error, size_t p_Version) {
     if (IsPrepared()) {
         return true;
     }
 
     auto* s_Base = static_cast<uint8_t*>(p_Module);
+    const size_t s_Version = p_Version < GameVersions::Count ? p_Version : FindVersion(s_Base, m_Sites);
 
-    for (const Site& s_Site : m_Sites) {
-        if (!CodeMatches(s_Base + s_Site.m_Rva, s_Site.m_Signature, c_SignatureSize)) {
-            return Fail(p_Error, VersionMismatch(s_Site.m_Label, s_Site.m_Rva));
-        }
+    if (s_Version >= GameVersions::Count) {
+        // Named after the newest version, the one an unknown version is most likely to be closest to.
+        const size_t s_Newest = GameVersions::Count - 1;
+        const Site* s_Site = FirstMismatch(s_Base, m_Sites, s_Newest);
+        return Fail(p_Error, s_Site ? VersionMismatch(s_Site->m_Label, s_Site->m_Rva[s_Newest]) : "No game version matches");
+    }
+
+    if (const Site* s_Site = FirstMismatch(s_Base, m_Sites, s_Version)) {
+        return Fail(p_Error, VersionMismatch(s_Site->m_Label, s_Site->m_Rva[s_Version]));
     }
 
     if (const MH_STATUS s_Status = AcquireMinHook(); s_Status != MH_OK) {
         return Fail(p_Error, std::format("MH_Initialize failed: {}", MH_StatusToString(s_Status)));
     }
 
+    m_Module = s_Base;
+    m_Version = s_Version;
+
     for (const Site& s_Site : m_Sites) {
-        if (const MH_STATUS s_Status = MH_CreateHook(s_Base + s_Site.m_Rva, s_Site.m_Detour, s_Site.m_Original); s_Status != MH_OK) {
-            RemoveCreatedHooks(s_Base);
+        if (const MH_STATUS s_Status = MH_CreateHook(Target(s_Site), s_Site.m_Detour, s_Site.m_Original); s_Status != MH_OK) {
+            RemoveCreatedHooks();
             ReleaseMinHook();
+            m_Module = nullptr;
+            m_Version = c_AnyVersion;
             return Fail(p_Error, std::format("Could not create the hook on {}: {}", s_Site.m_Label, MH_StatusToString(s_Status)));
         }
     }
 
-    m_Module = s_Base;
     return true;
 }
 
@@ -116,7 +157,7 @@ bool GameHooks::HookSet::Enable(std::string* p_Error) {
     }
 
     for (const Site& s_Site : m_Sites) {
-        MH_QueueEnableHook(m_Module + s_Site.m_Rva);
+        MH_QueueEnableHook(Target(s_Site));
     }
 
     if (const MH_STATUS s_Status = MH_ApplyQueued(); s_Status != MH_OK) {
@@ -134,7 +175,7 @@ void GameHooks::HookSet::Remove() {
 
     if (m_Enabled) {
         for (const Site& s_Site : m_Sites) {
-            MH_QueueDisableHook(m_Module + s_Site.m_Rva);
+            MH_QueueDisableHook(Target(s_Site));
         }
 
         if (const MH_STATUS s_Status = MH_ApplyQueued(); s_Status != MH_OK) {
@@ -142,14 +183,15 @@ void GameHooks::HookSet::Remove() {
         }
     }
 
-    RemoveCreatedHooks(m_Module);
+    RemoveCreatedHooks();
     ReleaseMinHook();
     m_Enabled = false;
     m_Module = nullptr;
+    m_Version = c_AnyVersion;
 }
 
-void GameHooks::HookSet::RemoveCreatedHooks(uint8_t* p_Module) const {
+void GameHooks::HookSet::RemoveCreatedHooks() const {
     for (const Site& s_Site : m_Sites) {
-        MH_RemoveHook(p_Module + s_Site.m_Rva);
+        MH_RemoveHook(Target(s_Site));
     }
 }

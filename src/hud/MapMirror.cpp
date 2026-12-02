@@ -24,30 +24,31 @@ namespace {
     constexpr const char* c_Log = "map";
 
     // Callers of the layout setter that belong to the maps: the map layer, and the three kinds of markers on it.
-    constexpr uintptr_t c_MapPanReturn = 0xA673DD;
-    constexpr uintptr_t c_TrackerReturn = 0x876FCB;
-    constexpr uintptr_t c_NorthTrackerReturn = 0x878373;
-    constexpr uintptr_t c_PlayerTrackerReturn = 0xA18D20;
+    // Like every address below, one per version in GameVersions.
+    constexpr GameVersions::Rva c_MapPanReturn = { 0xA673DD, 0xA69D0D };
+    constexpr GameVersions::Rva c_TrackerReturn = { 0x876FCB, 0x87944B };
+    constexpr GameVersions::Rva c_NorthTrackerReturn = { 0x878373, 0x87A7F3 };
+    constexpr GameVersions::Rva c_PlayerTrackerReturn = { 0xA18D20, 0xA19630 };
 
     // Callers of the rotation setter that turn the map layer.
-    constexpr uintptr_t c_MapRotationReturn = 0xA672B7;
-    constexpr uintptr_t c_MapRotationAltReturn = 0xA67373;
+    constexpr GameVersions::Rva c_MapRotationReturn = { 0xA672B7, 0xA69BE7 };
+    constexpr GameVersions::Rva c_MapRotationAltReturn = { 0xA67373, 0xA69CA3 };
 
     // Callers of the scale setter: the map layer's base scale, and the zoom of the pause menu's map.
-    constexpr uintptr_t c_MapScaleReturn = 0xA66EA6;
-    constexpr uintptr_t c_FullMapZoomReturn = 0xA6912F;
+    constexpr GameVersions::Rva c_MapScaleReturn = { 0xA66EA6, 0xA697D6 };
+    constexpr GameVersions::Rva c_FullMapZoomReturn = { 0xA6912F, 0xA6BA5F };
 
     // Also callers of the scale setter: all markers after a zoom, and a single one that becomes visible.
-    constexpr uintptr_t c_TrackerScaleReturn = 0xA0AE60;
-    constexpr uintptr_t c_SingleTrackerScaleReturn = 0xA0A9A6;
+    constexpr GameVersions::Rva c_TrackerScaleReturn = { 0xA0AE60, 0xA0DA00 };
+    constexpr GameVersions::Rva c_SingleTrackerScaleReturn = { 0xA0A9A6, 0xA0D546 };
 
     // Callers of the map update that move the pause menu's map by the player's input.
-    constexpr uintptr_t c_MapMouseDragReturn = 0xA670FD;
-    constexpr uintptr_t c_MapStickPanReturn = 0xA67F38;
-    constexpr uintptr_t c_MapScrollPanReturn = 0xA67FAE;
+    constexpr GameVersions::Rva c_MapMouseDragReturn = { 0xA670FD, 0xA69A2D };
+    constexpr GameVersions::Rva c_MapStickPanReturn = { 0xA67F38, 0xA6A868 };
+    constexpr GameVersions::Rva c_MapScrollPanReturn = { 0xA67FAE, 0xA6A8DE };
 
     // Where the popup shown while hovering a marker on the pause menu's map is placed.
-    constexpr uintptr_t c_HoverPlaceReturn = 0xA6943C;
+    constexpr GameVersions::Rva c_HoverPlaceReturn = { 0xA6943C, 0xA6BD6C };
 
     // The owner of a map update: ZUIMinimapNavigationEntity, or ZUIMapNavigationEntity for the pause menu.
     constexpr size_t c_MapOwnerControl = 0x58;
@@ -58,7 +59,7 @@ namespace {
     constexpr size_t c_InterfaceValidSlot = 0x28 / sizeof(void*);
 
     // The engine's only ZUIMapTrackerManager. It owns the markers and hands them to whichever map is shown.
-    constexpr uintptr_t c_TrackerManagerRva = 0x315B260;
+    constexpr GameVersions::Rva c_TrackerManagerRva = { 0x315B260, 0x3167600 };
     constexpr size_t c_ManagerTrackers = 0x10;
     constexpr size_t c_ManagerView = 0x90;
     constexpr size_t c_ViewOwner = 0x60;
@@ -85,7 +86,7 @@ namespace {
     constexpr int32_t c_LayerHero = 14;
     constexpr int c_LayerCount = 16;
 
-    constexpr uintptr_t c_GfxLockRva = 0x4620F88;
+    constexpr GameVersions::Rva c_GfxLockRva = { 0x4620F88, 0x462D438 };
 
     // Checked this often. Applying is idempotent, and a new map appears only with a new scene.
     constexpr uint64_t c_MinimapCheckInterval = 30;
@@ -111,6 +112,7 @@ namespace {
     LayoutPosition_t g_LayoutPosition = nullptr;
     CRITICAL_SECTION* g_GfxLock = nullptr;
     uintptr_t g_Base = 0;
+    size_t g_Version = 0;
 
     std::atomic<bool> g_Active = false;
     std::atomic<bool> g_MinimapEnabled = true;
@@ -152,6 +154,11 @@ namespace {
 
     uintptr_t ToRva(void* p_Address) {
         return reinterpret_cast<uintptr_t>(p_Address) - g_Base;
+    }
+
+    /** The address for the version the hooks were prepared for. */
+    uintptr_t Current(const GameVersions::Rva& p_Rva) {
+        return p_Rva[g_Version];
     }
 
     const void* ControlValue(void* p_Interface) {
@@ -196,7 +203,7 @@ namespace {
     }
 
     const uint8_t* TrackerManager() {
-        return reinterpret_cast<const uint8_t*>(g_Base + c_TrackerManagerRva);
+        return reinterpret_cast<const uint8_t*>(g_Base + Current(c_TrackerManagerRva));
     }
 
     /** The same test the engine makes before it applies the rotation of the entity a marker follows. */
@@ -566,7 +573,8 @@ namespace {
 
         // Only the player's input is reversed, so that the map keeps following the mouse. Everything else, such as
         // centering on 47 or the bounds check, deals in world positions, which the mirror does not touch.
-        const bool s_PlayerInput = s_Caller == c_MapMouseDragReturn || s_Caller == c_MapStickPanReturn || s_Caller == c_MapScrollPanReturn;
+        const bool s_PlayerInput = s_Caller == Current(c_MapMouseDragReturn) || s_Caller == Current(c_MapStickPanReturn) ||
+            s_Caller == Current(c_MapScrollPanReturn);
 
         alignas(16) float s_Position[4];
         memcpy(s_Position, p_Position, sizeof(s_Position));
@@ -591,10 +599,10 @@ namespace {
         const uintptr_t s_Caller = ToRva(_ReturnAddress());
         int s_Axis = -1;
 
-        if (s_Caller == c_MapScaleReturn || s_Caller == c_FullMapZoomReturn) {
+        if (s_Caller == Current(c_MapScaleReturn) || s_Caller == Current(c_FullMapZoomReturn)) {
             s_Axis = FlippedMapAxis(p_This);
         }
-        else if (s_Caller == c_TrackerScaleReturn || s_Caller == c_SingleTrackerScaleReturn) {
+        else if (s_Caller == Current(c_TrackerScaleReturn) || s_Caller == Current(c_SingleTrackerScaleReturn)) {
             s_Axis = CurrentTrackerTurnAxis(p_This);
         }
 
@@ -603,17 +611,17 @@ namespace {
 
     const GameHooks::Site c_Sites[] = {
         {
-            "map update", 0xA67120,
+            "map update", { 0xA67120, 0xA69A50 },
             { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18, 0x55 },
             reinterpret_cast<void*>(&MapUpdateDetour), reinterpret_cast<void**>(&g_MapUpdate)
         },
         {
-            "map hover popup", 0xA692C0,
+            "map hover popup", { 0xA692C0, 0xA6BBF0 },
             { 0x48, 0x89, 0x5C, 0x24, 0x10, 0x55, 0x48, 0x8D, 0x6C, 0x24, 0xA9, 0x48, 0x81, 0xEC, 0xA0, 0x00 },
             reinterpret_cast<void*>(&HoverPlaceDetour), reinterpret_cast<void**>(&g_HoverPlace)
         },
         {
-            "UI control scale", 0x1431290,
+            "UI control scale", { 0x1431290, 0x1438880 },
             { 0x48, 0x8B, 0xC4, 0x53, 0x48, 0x81, 0xEC, 0x10, 0x01, 0x00, 0x00, 0xF3, 0x0F, 0x10, 0x4A, 0x04 },
             reinterpret_cast<void*>(&SetScaleDetour), reinterpret_cast<void**>(&g_SetScale)
         },
@@ -621,22 +629,22 @@ namespace {
 
     const GameHooks::Import c_Imports[] = {
         {
-            "display info getter", 0x16869D0,
+            "display info getter", { 0x16869D0, 0x168DF90 },
             { 0x4C, 0x8B, 0xDC, 0x49, 0x89, 0x5B, 0x10, 0x49, 0x89, 0x7B, 0x18, 0x55, 0x49, 0x8D, 0x6B, 0x88 },
             reinterpret_cast<void**>(&g_GetDisplayInfo)
         },
         {
-            "member getter", 0x1424900,
+            "member getter", { 0x1424900, 0x142BEF0 },
             { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57 },
             reinterpret_cast<void**>(&g_GetMember)
         },
         {
-            "value release", 0x16919D0,
+            "value release", { 0x16919D0, 0x1698F90 },
             { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x8B, 0x42, 0x18, 0x48, 0x8B, 0xDA, 0x25, 0x8F, 0x00, 0x00 },
             reinterpret_cast<void**>(&g_ReleaseValue)
         },
         {
-            "layout position", 0x142DA20,
+            "layout position", { 0x142DA20, 0x1435010 },
             { 0x40, 0x55, 0x56, 0x41, 0x56, 0x48, 0x8D, 0x6C, 0x24, 0xB9, 0x48, 0x81, 0xEC, 0xA0, 0x00, 0x00 },
             reinterpret_cast<void**>(&g_LayoutPosition)
         },
@@ -645,17 +653,18 @@ namespace {
     GameHooks::HookSet g_Hooks(c_Sites);
 }
 
-bool MapMirror::Prepare(void* p_Module, SetDisplayInfo_t p_SetDisplayInfo, std::string* p_Error) {
+bool MapMirror::Prepare(void* p_Module, size_t p_Version, SetDisplayInfo_t p_SetDisplayInfo, std::string* p_Error) {
     if (g_Hooks.IsPrepared()) {
         return true;
     }
 
-    if (!GameHooks::ResolveImports(p_Module, c_Imports, p_Error) || !g_Hooks.Prepare(p_Module, p_Error)) {
+    if (!GameHooks::ResolveImports(p_Module, c_Imports, p_Version, p_Error) || !g_Hooks.Prepare(p_Module, p_Error, p_Version)) {
         return false;
     }
 
     g_Base = reinterpret_cast<uintptr_t>(p_Module);
-    g_GfxLock = reinterpret_cast<CRITICAL_SECTION*>(g_Base + c_GfxLockRva);
+    g_Version = p_Version;
+    g_GfxLock = reinterpret_cast<CRITICAL_SECTION*>(g_Base + Current(c_GfxLockRva));
     g_SetDisplayInfo = p_SetDisplayInfo;
     return true;
 }
@@ -703,11 +712,11 @@ uint64_t MapMirror::GetFlipCount() {
 }
 
 bool MapMirror::IsRotationMirrored(uintptr_t p_Caller, void* p_Control) {
-    return (p_Caller == c_MapRotationReturn || p_Caller == c_MapRotationAltReturn) && FlippedMapAxis(p_Control) >= 0;
+    return (p_Caller == Current(c_MapRotationReturn) || p_Caller == Current(c_MapRotationAltReturn)) && FlippedMapAxis(p_Control) >= 0;
 }
 
 bool MapMirror::AdjustLayoutOffset(uintptr_t p_Caller, void* p_Control, const float* p_Offset, float* p_Adjusted) {
-    if (p_Caller == c_MapPanReturn) {
+    if (p_Caller == Current(c_MapPanReturn)) {
         if (!t_FullMapUpdate) {
             OnMinimapMoved(p_Control);
         }
@@ -723,12 +732,12 @@ bool MapMirror::AdjustLayoutOffset(uintptr_t p_Caller, void* p_Control, const fl
         return true;
     }
 
-    if (p_Caller == c_TrackerReturn || p_Caller == c_NorthTrackerReturn || p_Caller == c_PlayerTrackerReturn) {
+    if (p_Caller == Current(c_TrackerReturn) || p_Caller == Current(c_NorthTrackerReturn) || p_Caller == Current(c_PlayerTrackerReturn)) {
         OnTrackerMoved(p_Control);
         return false;
     }
 
-    if (p_Caller == c_HoverPlaceReturn && t_HoverOwner != nullptr) {
+    if (p_Caller == Current(c_HoverPlaceReturn) && t_HoverOwner != nullptr) {
         alignas(16) float s_MapPosition[4] {};
         g_LayoutPosition(Read<void*>(t_HoverOwner, c_MapOwnerControl), s_MapPosition, false);
 

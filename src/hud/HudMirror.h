@@ -17,7 +17,7 @@
  * The picture-in-picture is drawn into the world image before the flip, so it is placed in the opposite corner and the
  * flip brings it back to its original one.
  *
- * The hook sites are specific to game version 3.290.1.0, see GameHooks. The maps are handled by MapMirror.
+ * The hook sites are specific to the game versions in GameVersions, see GameHooks. The maps are handled by MapMirror.
  */
 namespace HudMirror {
     struct Stats {
