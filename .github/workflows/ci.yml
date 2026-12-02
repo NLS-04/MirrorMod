@@ -323,18 +323,20 @@ jobs:
           fi
 
           api "/mod-files/$NEXUSMODS_FILE_ID/versions" versions.json
+          echo "Versions of file $NEXUSMODS_FILE_ID on Nexus Mods:"
+          jq -r '.data.versions[] | "  \(.version)  \"\(.name)\"  \(.category)  \(.uploaded_at)"' versions.json
           ON_NEXUS=$(jq -r '[.data.versions[].version] | join(", ")' versions.json)
 
-          # The new version keeps the name of the newest one, with its version number replaced.
+          # The new version keeps the name of the newest one, with the version number in it replaced.
           LAST_NAME=$(jq -r '.data.versions | max_by(.uploaded_at) | .name // empty' versions.json)
-          LAST_VERSION=$(jq -r '.data.versions | max_by(.uploaded_at) | .version // empty' versions.json)
-          DISPLAY_NAME=${LAST_NAME:-MirrorMod}
-          if [ -n "$LAST_VERSION" ]; then
-            DISPLAY_NAME=${DISPLAY_NAME//"$LAST_VERSION"/$VERSION}
-          fi
+          DISPLAY_NAME=$(printf '%s' "${LAST_NAME:-MirrorMod}" | sed -E "s/[0-9]+(\.[0-9]+)+/$VERSION/")
 
+          # Versions compare without a leading v and trailing .0, so 1.0, 1.0.0 and v1.0.0.0 are the same.
           UPLOAD=false
-          if jq -e --arg v "$VERSION" '.data.versions | any(.version == $v)' versions.json > /dev/null; then
+          if jq -e --arg v "$VERSION" '
+            def norm: ascii_downcase | ltrimstr("v") | sub("(\\.0)+$"; "");
+            ($v | norm) as $n | .data.versions | any(.version | norm == $n)
+          ' versions.json > /dev/null; then
             RESULT="Nexus Mods already has version $VERSION, nothing to upload"
           elif [ "$MODE" = upload ]; then
             UPLOAD=true
