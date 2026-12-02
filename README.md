@@ -191,7 +191,7 @@ Whether the corrections hit the right places in the game can only be checked by 
 | `tests/` | The standalone tests |
 | `cmake/` | SDK download and the template of the DLL's version resource |
 | `scripts/Set-Version.ps1` | Raises the version, see [Releasing](#releasing) |
-| `.github/workflows/ci.yml` | Build, test, packaging and release |
+| `.github/workflows/ci.yml` | Build, test, packaging and release on GitHub and Nexus Mods |
 
 Everything except the plugin itself (the `MirrorModCore` library) is free of SDK dependencies, which is what makes it testable without the game. [docs/DESIGN.md](docs/DESIGN.md) explains the main design decisions.
 
@@ -222,7 +222,7 @@ The version in `project(MirrorMod VERSION x.y.z)` in [CMakeLists.txt](CMakeLists
 
 | Build | Version | Where |
 |---|---|---|
-| Release | `1.0.0` | GitHub release with tag `v1.0.0` |
+| Release | `1.0.0` | GitHub release with tag `v1.0.0`, and a new version of the file on Nexus Mods |
 | CI build of any other commit or pull request | `1.0.0-dev.<run>+<commit>` | Artifact of the workflow run, kept 30 days |
 | Local build | `1.0.0` | Set `MIRRORMOD_VERSION_SUFFIX` to mark it |
 
@@ -238,6 +238,11 @@ The version in `project(MirrorMod VERSION x.y.z)` in [CMakeLists.txt](CMakeLists
 
    `MirrorFlipTest` and `AudioSwapTest` run as well but cannot fail the build, since the runners have no GPU or audio device for sure. Run them locally before a release.
 3. **Publish release** creates the tag and the GitHub release with these files, using the version's section of `CHANGELOG.md` as notes.
+4. **Upload to Nexus Mods** uploads `MirrorMod-<version>.zip` as a new version of the mod's file on Nexus Mods, with the same section of `CHANGELOG.md` as changelog, and archives the previous version. A version Nexus already has is skipped. This needs the environment `Nexus Deploy` with the secret `NEXUSMODS_API_KEY` from the [API keys page](https://www.nexusmods.com/settings/api-keys) and the variables `NEXUSMODS_MOD_ID` and `NEXUSMODS_FILE_ID`, which the Files tab of the mod page shows with the option `Advanced`. Started by hand with `nexus_check`, a run checks all of that without uploading anything:
+
+   ```powershell
+   gh workflow run ci.yml -f nexus_check=true
+   ```
 
 ## Releasing
 
@@ -251,7 +256,7 @@ The version in `project(MirrorMod VERSION x.y.z)` in [CMakeLists.txt](CMakeLists
 2. Describe the changes in that section of `CHANGELOG.md`.
 3. Commit and push to `main`, or merge a pull request.
 
-The CI sees that `v1.1.0` does not exist yet, builds the release and publishes it. A push to `main` without a new version only produces a development build. Pushing a tag `v1.1.0` by hand also releases, provided it matches the version in `CMakeLists.txt`.
+The CI sees that `v1.1.0` does not exist yet, builds the release and publishes it on GitHub and Nexus Mods. A push to `main` without a new version only produces a development build. Pushing a tag `v1.1.0` by hand also releases, provided it matches the version in `CMakeLists.txt`.
 
 ## Contributing
 

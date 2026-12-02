@@ -5,6 +5,10 @@
 #   packaged mod are created automatically, using the version's section of CHANGELOG.md as the notes.
 # - Pushing a tag vX.Y.Z by hand does the same, provided it matches the version in CMakeLists.txt.
 # - Every other build is a development build, versioned X.Y.Z-dev.<run>+<commit>, and kept as a workflow artifact.
+#
+# Nexus Mods: a release is also uploaded as a new version of the mod's file on Nexus Mods, unless Nexus already has
+# that version. The environment "Nexus Deploy" holds the secret NEXUSMODS_API_KEY and the variables NEXUSMODS_MOD_ID
+# and NEXUSMODS_FILE_ID. Started by hand with nexus_check, a run checks all of that without uploading anything.
 name: CI
 
 on:
@@ -13,6 +17,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      nexus_check:
+        description: Check the Nexus Mods upload (key, IDs, archive, changelog) without uploading anything
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -235,3 +244,141 @@ jobs:
               --notes-file notes.md \
               --latest
           fi
+
+  nexus:
+    name: Upload to Nexus Mods
+    needs: [version, build, release]
+    # After the GitHub release, or started by hand with nexus_check to check everything without uploading.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (inputs.nexus_check || (needs.version.outputs.release == 'true' && needs.release.result == 'success'))
+    runs-on: ubuntu-latest
+    environment: Nexus Deploy
+    env:
+      NEXUSMODS_MOD_ID: ${{ vars.NEXUSMODS_MOD_ID }}
+      NEXUSMODS_FILE_ID: ${{ vars.NEXUSMODS_FILE_ID }}
+      MODE: ${{ inputs.nexus_check && 'check' || 'upload' }}
+      VERSION: ${{ needs.version.outputs.version }}
+      ARCHIVE: dist/MirrorMod-${{ needs.version.outputs.full }}.zip
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: MirrorMod-${{ needs.version.outputs.full }}
+          path: dist
+
+      # Checks the key, the IDs, the archive and the changelog, and whether Nexus already has this version.
+      - name: Check Nexus Mods
+        id: check
+        shell: bash
+        env:
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: |
+          set -euo pipefail
+
+          for NAME in NEXUSMODS_API_KEY NEXUSMODS_MOD_ID NEXUSMODS_FILE_ID; do
+            if [ -z "${!NAME}" ]; then
+              echo "::error::$NAME is not set in the environment 'Nexus Deploy'"
+              exit 1
+            fi
+          done
+
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "::error::$ARCHIVE is missing"
+            exit 1
+          fi
+
+          # Nexus Mods takes the changelog as plain text, one change per line.
+          awk -v version="$VERSION" '
+            index($0, "## [" version "]") == 1 { found = 1; next }
+            found && index($0, "## [") == 1 { exit }
+            found && /^#/ { next }
+            found && NF { sub(/^[[:space:]]*[-*][[:space:]]+/, ""); print }
+          ' CHANGELOG.md | sed -E 's/`([^`]*)`/\1/g; s/\[([^]]*)\]\([^)]*\)/\1/g' > changelog.txt
+          if [ ! -s changelog.txt ]; then
+            if [ "$MODE" = upload ]; then
+              echo "::error file=CHANGELOG.md::The section of $VERSION in CHANGELOG.md has no entries"
+              exit 1
+            fi
+            echo "::warning file=CHANGELOG.md::The section of $VERSION in CHANGELOG.md has no entries"
+          fi
+
+          # GET from the Nexus Mods API, the response goes to the file $2.
+          api() {
+            local STATUS
+            STATUS=$(curl -sS -m 30 -o "$2" -w '%{http_code}' \
+              -H "apikey: $NEXUSMODS_API_KEY" -H 'Accept: application/json' -H 'User-Agent: MirrorMod-CI' \
+              "https://api.nexusmods.com/v3$1")
+            if [ "$STATUS" != 200 ]; then
+              echo "::error::Nexus Mods API: GET $1 returned HTTP $STATUS: $(head -c 1000 "$2")"
+              exit 1
+            fi
+          }
+
+          api "/mods/$NEXUSMODS_MOD_ID/files" files.json
+          if ! jq -e --arg id "$NEXUSMODS_FILE_ID" '.data.mod_files | any((.id | tostring) == $id)' files.json > /dev/null; then
+            echo "::error::The mod $NEXUSMODS_MOD_ID has no file $NEXUSMODS_FILE_ID: $(head -c 1000 files.json)"
+            exit 1
+          fi
+
+          api "/mod-files/$NEXUSMODS_FILE_ID/versions" versions.json
+          ON_NEXUS=$(jq -r '[.data.versions[].version] | join(", ")' versions.json)
+
+          # The new version keeps the name of the newest one, with its version number replaced.
+          LAST_NAME=$(jq -r '.data.versions | max_by(.uploaded_at) | .name // empty' versions.json)
+          LAST_VERSION=$(jq -r '.data.versions | max_by(.uploaded_at) | .version // empty' versions.json)
+          DISPLAY_NAME=${LAST_NAME:-MirrorMod}
+          if [ -n "$LAST_VERSION" ]; then
+            DISPLAY_NAME=${DISPLAY_NAME//"$LAST_VERSION"/$VERSION}
+          fi
+
+          UPLOAD=false
+          if jq -e --arg v "$VERSION" '.data.versions | any(.version == $v)' versions.json > /dev/null; then
+            RESULT="Nexus Mods already has version $VERSION, nothing to upload"
+          elif [ "$MODE" = upload ]; then
+            UPLOAD=true
+            RESULT="Uploading version $VERSION as \"$DISPLAY_NAME\""
+          else
+            RESULT="Check passed. A release would upload version $VERSION as \"$DISPLAY_NAME\""
+          fi
+          echo "::notice::$RESULT"
+
+          DELIMITER="EOF_$(openssl rand -hex 8)"
+          {
+            echo "upload=$UPLOAD"
+            echo "name=$DISPLAY_NAME"
+            echo "changelog<<$DELIMITER"
+            cat changelog.txt
+            echo "$DELIMITER"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Nexus Mods ($MODE)"
+            echo ""
+            echo "$RESULT."
+            echo ""
+            echo "- Archive: \`$(basename "$ARCHIVE")\`, $(stat -c %s "$ARCHIVE") bytes"
+            echo "- Mod $NEXUSMODS_MOD_ID, file $NEXUSMODS_FILE_ID, versions on Nexus: ${ON_NEXUS:-none}"
+            echo ""
+            echo "Changelog:"
+            echo ""
+            echo '```'
+            cat changelog.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to Nexus Mods
+        if: steps.check.outputs.upload == 'true'
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          mod_id: ${{ vars.NEXUSMODS_MOD_ID }}
+          file_id: ${{ vars.NEXUSMODS_FILE_ID }}
+          filename: ${{ env.ARCHIVE }}
+          display_name: ${{ steps.check.outputs.name }}
+          version: ${{ env.VERSION }}
+          category: main
+          archive_existing_version: true
+          update_mod_version: true
+          changelog: ${{ steps.check.outputs.changelog }}
