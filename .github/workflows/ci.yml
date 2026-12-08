@@ -4,6 +4,8 @@
 # - A push to main whose version has no tag yet builds a release: the tag vX.Y.Z and a GitHub release with the
 #   packaged mod are created automatically, using the version's section of CHANGELOG.md as the notes.
 # - Pushing a tag vX.Y.Z by hand does the same, provided it matches the version in CMakeLists.txt.
+# - Pushing a tag alpha-vX.Y.Z, or alpha-vX.Y.Z-N for further ones, builds the test version X.Y.Z-alpha or X.Y.Z-alpha.N
+#   and publishes it as a GitHub pre-release. It works on any branch and never reaches Nexus Mods.
 # - Every other build is a development build, versioned X.Y.Z-dev.<run>+<commit>, and kept as a workflow artifact.
 #
 # Nexus Mods: a release is also uploaded as a new version of the mod's file on Nexus Mods, unless Nexus already has
@@ -14,7 +16,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'alpha-v*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -45,6 +47,7 @@ jobs:
       suffix: ${{ steps.version.outputs.suffix }}
       tag: ${{ steps.version.outputs.tag }}
       release: ${{ steps.version.outputs.release }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,18 +73,27 @@ jobs:
 
           TAG="v$VERSION"
           RELEASE=false
+          PRERELEASE=false
+          SUFFIX="-dev.${GITHUB_RUN_NUMBER}+${GITHUB_SHA::7}"
 
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            if [ "$GITHUB_REF_NAME" != "$TAG" ]; then
-              echo "::error::Tag $GITHUB_REF_NAME does not match version $VERSION in CMakeLists.txt"
+            if [ "$GITHUB_REF_NAME" = "$TAG" ]; then
+              RELEASE=true
+              SUFFIX=""
+            elif [[ "$GITHUB_REF_NAME" =~ ^alpha-(v[0-9.]+)(-([1-9][0-9]*))?$ ]] && [ "${BASH_REMATCH[1]}" = "$TAG" ]; then
+              PRERELEASE=true
+              SUFFIX="-alpha${BASH_REMATCH[3]:+.${BASH_REMATCH[3]}}"
+              TAG="$GITHUB_REF_NAME"
+            else
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $VERSION in CMakeLists.txt, expected $TAG, alpha-$TAG or alpha-$TAG-<number>"
               exit 1
             fi
-            RELEASE=true
           elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
             if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
               echo "::notice::$TAG is already released, this is a development build. Raise the version to release again."
             else
               RELEASE=true
+              SUFFIX=""
             fi
           fi
 
@@ -93,22 +105,17 @@ jobs:
             echo "::warning file=CHANGELOG.md::CHANGELOG.md has no section for $VERSION yet"
           fi
 
-          if [ "$RELEASE" = "true" ]; then
-            SUFFIX=""
-          else
-            SUFFIX="-dev.${GITHUB_RUN_NUMBER}+${GITHUB_SHA::7}"
-          fi
-
           {
             echo "version=$VERSION"
             echo "suffix=$SUFFIX"
             echo "full=$VERSION$SUFFIX"
             echo "tag=$TAG"
             echo "release=$RELEASE"
+            echo "prerelease=$PRERELEASE"
           } >> "$GITHUB_OUTPUT"
 
           echo "### MirrorMod $VERSION$SUFFIX" >> "$GITHUB_STEP_SUMMARY"
-          echo "Release: $RELEASE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: $RELEASE, pre-release: $PRERELEASE" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Build and test
@@ -205,14 +212,16 @@ jobs:
   release:
     name: Publish release
     needs: [version, build]
-    if: needs.version.outputs.release == 'true'
+    if: needs.version.outputs.release == 'true' || needs.version.outputs.prerelease == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.version.outputs.version }}
+      FULL_VERSION: ${{ needs.version.outputs.full }}
       TAG: ${{ needs.version.outputs.tag }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
 
@@ -224,25 +233,37 @@ jobs:
       - name: Extract release notes
         shell: bash
         run: |
-          awk -v version="$VERSION" '
-            index($0, "## [" version "]") == 1 { found = 1; next }
-            found && index($0, "## [") == 1 { exit }
-            found { print }
-          ' CHANGELOG.md > notes.md
+          {
+            if [ "$PRERELEASE" = "true" ]; then
+              echo '**This is a test version.** Please switch on `Verbose log` in the Developer section of the mod window, and attach `Retail/mods/MirrorMod.log` to your feedback.'
+              echo ""
+            fi
+            awk -v version="$VERSION" '
+              index($0, "## [" version "]") == 1 { found = 1; next }
+              found && index($0, "## [") == 1 { exit }
+              found { print }
+            ' CHANGELOG.md
+          } > notes.md
           cat notes.md
 
       - name: Create or update release
         shell: bash
         run: |
           set -euo pipefail
+
+          KIND=--latest
+          if [ "$PRERELEASE" = "true" ]; then
+            KIND=--prerelease
+          fi
+
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
             gh release create "$TAG" dist/* \
               --target "$GITHUB_SHA" \
-              --title "MirrorMod $VERSION" \
+              --title "MirrorMod $FULL_VERSION" \
               --notes-file notes.md \
-              --latest
+              "$KIND"
           fi
 
   nexus:
