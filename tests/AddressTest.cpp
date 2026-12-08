@@ -82,6 +82,60 @@ namespace {
         Uninstall();
     }
 
+    /** Runs the game's own code for the picture-in-picture, in a level that loads before the mirror is first switched on. */
+    void CheckPip(uint8_t* p_Build) {
+        uint8_t* s_Function = nullptr;
+
+        for (const AddressGroup* s_Group : AddressGroup::All()) {
+            for (const GameAddress* s_Address : s_Group->GetAddresses()) {
+                if (strcmp(s_Address->GetLabel(), "picture-in-picture viewport") == 0) {
+                    s_Function = p_Build + s_Address->GetRva();
+                }
+            }
+        }
+
+        // The function stores the rectangle in its object and ends with a jump to the renderer, which does not exist here.
+        constexpr size_t c_JumpToRenderer = 0x5F;
+        constexpr size_t c_StoredRect = 0xB8;
+
+        if (s_Function == nullptr || s_Function[c_JumpToRenderer] != 0xE9) {
+            Check(false, "the picture-in-picture function ends with a jump");
+            return;
+        }
+
+        s_Function[c_JumpToRenderer] = 0xC3;
+
+        alignas(16) uint8_t s_Pip[0x100] {};
+        alignas(16) const float s_Rect[4] = { 46.f, 46.f, 432.f, 240.f };
+        const auto s_StoredX = [&] {
+            float s_X = 0.f;
+            memcpy(&s_X, s_Pip + c_StoredRect, sizeof(s_X));
+            return s_X;
+        };
+
+        std::string s_Error;
+        Check(HudMirror::Prepare(p_Build, &s_Error) && HudMirror::WatchPip(&s_Error), "the picture-in-picture is watched with the mirror off " + s_Error);
+
+        reinterpret_cast<void(__fastcall*)(void*, const float*)>(s_Function)(s_Pip, s_Rect);
+        HudMirror::RefreshPip();
+        Check(s_StoredX() == 46.f, "and stays where the game puts it");
+
+        Check(HudMirror::Install(p_Build, &s_Error), "the other hooks follow when the mirror is switched on " + s_Error);
+        HudMirror::SetActive(true);
+        HudMirror::RefreshPip();
+        Check(s_StoredX() == 46.f, "nothing moves until the renderer knows the width of the screen");
+
+        HudMirror::SetScreenWidth(1920);
+        HudMirror::RefreshPip();
+        Check(s_StoredX() == 1442.f, "then the picture-in-picture moves, although the level was loaded before");
+
+        HudMirror::SetActive(false);
+        HudMirror::RefreshPip();
+        Check(s_StoredX() == 46.f, "and back when the mirror is switched off");
+
+        HudMirror::Uninstall();
+    }
+
     size_t CountLines(const std::string& p_Text, const char* p_End) {
         std::istringstream s_Lines(p_Text);
         std::string s_Line;
@@ -163,6 +217,8 @@ int main() {
     Check(CountLines(s_Text, "by pattern.") == 2 * s_AddressCount - 1, "which by pattern");
     Check(CountLines(s_Text, "no match.") == 1, "and which not at all");
     printf("%s", s_Text.c_str());
+
+    CheckPip(s_Unknown);
 
     DeleteFileW(s_LogPath.c_str());
     return Finish();

@@ -127,8 +127,8 @@ namespace {
 
     Log::Budget g_PipRectLines(16);
 
-    // The engine sets the picture-in-picture rectangle while a level loads and then never again, so turning the mirror
-    // on or off has to send it once more.
+    // The engine sets the picture-in-picture rectangle while a level loads and then never again. So it is remembered even
+    // while the mirror is off, and turning the mirror on or off sends it once more.
     std::mutex g_PipMutex;
     void* g_PipOwner = nullptr;
     alignas(16) float g_PipGameRect[4] {};
@@ -305,15 +305,20 @@ namespace {
         t_AttentionLayout = false;
     }
 
+    const GameHooks::Site c_PipSites[] = {
+        { &g_PipViewportAddress, reinterpret_cast<void*>(&PipViewportDetour), reinterpret_cast<void**>(&g_PipViewport) },
+    };
+
     const GameHooks::Site c_Sites[] = {
         { &g_ProjectAddress, reinterpret_cast<void*>(&ProjectDetour), reinterpret_cast<void**>(&g_Project) },
-        { &g_PipViewportAddress, reinterpret_cast<void*>(&PipViewportDetour), reinterpret_cast<void**>(&g_PipViewport) },
         { &g_SetDisplayInfoAddress, reinterpret_cast<void*>(&SetDisplayInfoDetour), reinterpret_cast<void**>(&g_SetDisplayInfo) },
         { &g_SetPositionAddress, reinterpret_cast<void*>(&SetPositionDetour), reinterpret_cast<void**>(&g_SetPosition) },
         { &g_SetRotationAddress, reinterpret_cast<void*>(&SetRotationDetour), reinterpret_cast<void**>(&g_SetRotation) },
         { &g_SetLayoutOffsetAddress, reinterpret_cast<void*>(&SetLayoutOffsetDetour), reinterpret_cast<void**>(&g_SetLayoutOffset) },
     };
 
+    // On their own because they are enabled earlier than the others, see WatchPip.
+    GameHooks::HookSet g_PipHooks(c_PipSites);
     GameHooks::HookSet g_Hooks(c_Sites);
 }
 
@@ -395,7 +400,12 @@ bool HudMirror::Prepare(void* p_Module, std::string* p_Error) {
         return true;
     }
 
-    if (!g_Addresses.Resolve(p_Module, p_Error) || !g_Hooks.Prepare(p_Module, p_Error)) {
+    if (!g_Addresses.Resolve(p_Module, p_Error) || !g_PipHooks.Prepare(p_Module, p_Error)) {
+        return false;
+    }
+
+    if (!g_Hooks.Prepare(p_Module, p_Error)) {
+        g_PipHooks.Remove();
         return false;
     }
 
@@ -410,8 +420,13 @@ bool HudMirror::Prepare(void* p_Module, std::string* p_Error) {
     return true;
 }
 
+bool HudMirror::WatchPip(std::string* p_Error) {
+    return g_PipHooks.Enable(p_Error);
+}
+
 bool HudMirror::Install(void* p_Module, std::string* p_Error) {
-    return Prepare(p_Module, p_Error) && g_Hooks.Enable(p_Error) && (!MapMirror::IsPrepared() || MapMirror::Enable(p_Error));
+    return Prepare(p_Module, p_Error) && WatchPip(p_Error) && g_Hooks.Enable(p_Error) &&
+        (!MapMirror::IsPrepared() || MapMirror::Enable(p_Error));
 }
 
 const std::string& HudMirror::GetMapError() {
@@ -432,6 +447,7 @@ void HudMirror::Uninstall() {
 
     MapMirror::Remove();
     g_Hooks.Remove();
+    g_PipHooks.Remove();
 }
 
 void HudMirror::SetActive(bool p_Active) {

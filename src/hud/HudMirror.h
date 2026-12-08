@@ -33,7 +33,14 @@ namespace HudMirror {
     /** Creates the hooks without enabling them, which is safe under the loader lock. */
     bool Prepare(void* p_Module, std::string* p_Error);
 
-    /** Enables the hooks, preparing them first if that did not happen yet. Must not run under the loader lock. */
+    /**
+     * Enables only the hook that remembers the picture-in-picture rectangle. It changes nothing while the mirror is off.
+     * The engine sets the rectangle only while a level loads, so this has to run before the first level does. Needs
+     * Prepare, and must not run under the loader lock.
+     */
+    bool WatchPip(std::string* p_Error);
+
+    /** Enables all hooks, preparing them first if that did not happen yet. Must not run under the loader lock. */
     bool Install(void* p_Module, std::string* p_Error);
     void Uninstall();
 

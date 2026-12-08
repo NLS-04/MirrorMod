@@ -14,6 +14,10 @@ Built against ZHM Mod SDK v4.2.1, for game versions 3.290.1.0 and 3.300.0.0.
 
 - The maps no longer depend on the same check as the other HUD corrections. If only the code of the maps is not found, prompts, markers and arrows are still corrected.
 
+### Fixed
+
+- The picture-in-picture was on the wrong side if the mirror was switched on for the first time in the middle of a level.
+
 ## [1.1.0] - 2026-12-02
 
 Built against ZHM Mod SDK v4.2.1, for game versions 3.290.1.0 and 3.300.0.0.
