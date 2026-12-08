@@ -26,20 +26,73 @@ namespace {
     constexpr uint32_t c_EdgeA = 2;
     constexpr uint32_t c_EdgeB = 8;
 
-    // Where the engine returns to, which tells the elements apart inside the generic setters. One address per version.
-    constexpr GameVersions::Rva c_TiltedPromptReturn = { 0x1430CD5, 0x14382C5 };
-    constexpr GameVersions::Rva c_FlatPromptReturn = { 0xB450F1, 0xB47901 };
-    constexpr GameVersions::Rva c_AttentionLayoutReturn = { 0xAAB75D, 0xAAE09D };
-    constexpr GameVersions::Rva c_LayoutPositionReturn = { 0x142CFC0, 0x14345B0 };
+    AddressGroup g_Addresses("hud");
+
+    // The hooked functions.
+    GameAddress g_ProjectAddress(
+        g_Addresses, "world to HUD projection", { 0xA15970, 0xA1AE90 },
+        "48 8B C4 48 89 48 08 55 53 56 57 41 54 41 56 48 8D 68 C8 48 81 EC 08 01 00 00 F7 41 6C 00 00 08 00"
+    );
+    GameAddress g_PipViewportAddress(
+        g_Addresses, "picture-in-picture viewport", { 0xA2D760, 0xA30090 },
+        "48 83 EC 38 0F 10 89 B8 00 00 00 0F 28 02 0F 2E C8 0F 11 4C 24 20 0F 11 81 B8 00 00 00"
+    );
+    GameAddress g_SetDisplayInfoAddress(
+        g_Addresses, "display info setter", { 0x169F920, 0x16A6EE0 },
+        "4C 8B DC 55 57 49 8D 6B C8 48 81 EC 28 01 00 00 48 8B 4A 28 49 8B F8 8B 81 90 00 00 00"
+    );
+    GameAddress g_SetPositionAddress(
+        g_Addresses, "UI control position", { 0x14306B0, 0x1437CA0 },
+        "48 81 EC 18 01 00 00 F3 0F 10 81 D0 01 00 00 0F 2E 02 75 20 F3 0F 10 81 D4 01 00 00"
+    );
+    GameAddress g_SetRotationAddress(
+        g_Addresses, "UI control rotation", { 0x1430810, 0x1437E00 },
+        "48 81 EC 18 01 00 00 F3 0F 10 81 DC 01 00 00 0F 2E 02 75 20 F3 0F 10 81 E0 01 00 00"
+    );
+    GameAddress g_SetLayoutOffsetAddress(
+        g_Addresses, "UI control layout offset", { 0x1430080, 0x1437670 },
+        "40 53 48 83 EC 20 F2 0F 10 02 48 8B D9 F2 0F 11 81 DC 00 00 00 8B 42 08 89 81 E4 00 00 00"
+    );
+
+    // Where the engine returns to, which tells the elements apart inside the generic setters.
+    GameAddress g_TiltedPromptReturn(
+        g_Addresses, "return of the tilted prompt", { 0x1430CD5, 0x14382C5 },
+        "4C 8D 44 24 60 48 8B 53 20 48 8B 4B 10 E8 ? ? ? ? 48 8D 0D ? ? ? ? FF 15 ? ? ? ? 4C 8D 9C 24 E0 02 00 00 49 8B 5B 20", 18
+    );
+    GameAddress g_FlatPromptReturn(
+        g_Addresses, "return of the flat prompt", { 0xB450F1, 0xB47901 },
+        "F3 0F 11 8D 98 00 00 00 C7 85 9C 00 00 00 00 00 00 00 48 8B 01 FF 50 40 80 7B 18 00 48 8B 43 88 8B 40 18", 24
+    );
+    GameAddress g_AttentionLayoutReturn(
+        g_Addresses, "return of the attention ring layout", { 0xAAB75D, 0xAAE09D },
+        "89 44 24 38 0F 14 C1 F2 0F 11 44 24 30 48 8B 01 FF 50 68 EB 39 E8 ? ? ? ? 84 C0 74 30 49 8B 4F 48", 19
+    );
+    GameAddress g_LayoutPositionReturn(
+        g_Addresses, "return of the layout to the position", { 0x142CFC0, 0x14345B0 },
+        "8B 44 24 38 89 44 24 28 48 8B 01 0F 14 CA F2 0F 11 4C 24 20 FF 50 40 48 83 C4 40 5B C3", 23
+    );
 
     // The red markers showing where a hit came from. The engine puts them at (r sin a, -r cos a) around the screen center
     // and rotates them by a, so negating x and the rotation is exactly the marker for the mirrored direction.
-    constexpr GameVersions::Rva c_HitMarkerRotationReturn = { 0xA0F3EF, 0xA123BF };
-    constexpr GameVersions::Rva c_HitMarkerOffsetReturn = { 0xA0F421, 0xA123F1 };
+    GameAddress g_HitMarkerRotationReturn(
+        g_Addresses, "return of the hit marker rotation", { 0xA0F3EF, 0xA123BF },
+        "49 8B 06 49 8B D7 49 8B CE FF 50 50 48 8B 4C 1F 48 48 8D 54 24 3C 48 83 C1 60 C7 44 24 28 00 00 00 00", 12
+    );
+    GameAddress g_HitMarkerOffsetReturn(
+        g_Addresses, "return of the hit marker offset", { 0xA0F421, 0xA123F1 },
+        "89 44 24 44 48 8B 01 FF 50 68 F3 0F 10 B4 24 90 01 00 00 F3 0F 10 BC 24 98 01 00 00", 10
+    );
 
-    // The attention wedges around 47. Their angle is set from this function.
-    constexpr GameVersions::Rva c_WedgeCodeBegin = { 0xAAAB90, 0xAAD4D0 };
-    constexpr GameVersions::Rva c_WedgeCodeEnd = { 0xAAB560, 0xAADEA0 };
+    // The attention wedges around 47. One function sets their angle in five places, and the range covers them all. It begins
+    // where the first call returns, in 3.290.1.0 somewhat earlier, and the pattern of its end is the last call.
+    GameAddress g_WedgeCodeBegin(
+        g_Addresses, "begin of the attention wedges", { 0xAAAB90, 0xAAD916 },
+        "66 89 85 04 03 00 00 F3 0F 5A C8 F2 0F 11 8D 40 02 00 00 E8 ? ? ? ? 8B 45 B8 4C 8D 4C 24 40 66 0F 6F 05 ? ? ? ?", 24
+    );
+    GameAddress g_WedgeCodeEnd(
+        g_Addresses, "end of the attention wedges", { 0xAAB560, 0xAADEA0 },
+        "C7 85 0C 01 00 00 00 00 80 3F 66 89 BD 14 01 00 00 44 88 AD 16 01 00 00 E8 ? ? ? ? 8B 45 88 C1 E8 06 A8 01", 89
+    );
 
     // The UI stage the attention ring is placed on. Its coordinates start at the left edge, unlike the prompts'.
     constexpr float c_StageWidth = 1920.f;
@@ -63,7 +116,7 @@ namespace {
     std::atomic<bool> g_Active = false;
     std::atomic<uint32_t> g_ScreenWidth = 0;
     uintptr_t g_Base = 0;
-    size_t g_Version = 0;
+    std::string g_MapError;
 
     std::atomic<uint64_t> g_ProjectedPoints = 0;
     std::atomic<uint64_t> g_Wedges = 0;
@@ -91,11 +144,6 @@ namespace {
 
     uintptr_t ToRva(void* p_Address) {
         return reinterpret_cast<uintptr_t>(p_Address) - g_Base;
-    }
-
-    /** The address for the version the hooks were prepared for. */
-    uintptr_t Current(const GameVersions::Rva& p_Rva) {
-        return p_Rva[g_Version];
     }
 
     bool __fastcall ProjectDetour(
@@ -194,13 +242,13 @@ namespace {
         if (IsActive()) {
             const uintptr_t s_Caller = ToRva(_ReturnAddress());
 
-            if (s_Caller == Current(c_TiltedPromptReturn)) {
+            if (s_Caller == g_TiltedPromptReturn.GetRva()) {
                 return SetDisplayInfoWithPromptMirrored(p_Interface, p_Data, p_Info);
             }
 
             const auto s_Flags = GameMemory::Read<uint16_t>(p_Info, c_DisplayFlags);
 
-            if (s_Caller >= Current(c_WedgeCodeBegin) && s_Caller < Current(c_WedgeCodeEnd) && (s_Flags & c_DisplayHasRotation)) {
+            if (s_Caller >= g_WedgeCodeBegin.GetRva() && s_Caller < g_WedgeCodeEnd.GetRva() && (s_Flags & c_DisplayHasRotation)) {
                 return SetDisplayInfoWithRotationNegated(p_Interface, p_Data, p_Info);
             }
         }
@@ -211,8 +259,8 @@ namespace {
     void __fastcall SetPositionDetour(void* p_This, const float* p_Position) {
         if (IsActive()) {
             const uintptr_t s_Caller = ToRva(_ReturnAddress());
-            const bool s_FlatPrompt = s_Caller == Current(c_FlatPromptReturn);
-            const bool s_Attention = t_AttentionLayout && s_Caller == Current(c_LayoutPositionReturn);
+            const bool s_FlatPrompt = s_Caller == g_FlatPromptReturn.GetRva();
+            const bool s_Attention = t_AttentionLayout && s_Caller == g_LayoutPositionReturn.GetRva();
 
             if (s_FlatPrompt || s_Attention) {
                 float s_Mirrored[3];
@@ -232,7 +280,7 @@ namespace {
 
     void __fastcall SetRotationDetour(void* p_This, const float* p_Rotation) {
         const uintptr_t s_Caller = ToRva(_ReturnAddress());
-        const bool s_Negate = MapMirror::IsRotationMirrored(s_Caller, p_This) || (s_Caller == Current(c_HitMarkerRotationReturn) && IsActive());
+        const bool s_Negate = MapMirror::IsRotationMirrored(s_Caller, p_This) || (s_Caller == g_HitMarkerRotationReturn.GetRva() && IsActive());
 
         CallWithNegatedAxis(g_SetRotation, p_This, p_Rotation, s_Negate ? c_RotationComponent : -1);
     }
@@ -246,48 +294,24 @@ namespace {
             return;
         }
 
-        if (s_Caller == Current(c_HitMarkerOffsetReturn) && IsActive()) {
+        if (s_Caller == g_HitMarkerOffsetReturn.GetRva() && IsActive()) {
             Count(g_HitMarkers);
             CallWithNegatedAxis(g_SetLayoutOffset, p_This, p_Offset, 0);
             return;
         }
 
-        t_AttentionLayout = s_Caller == Current(c_AttentionLayoutReturn) && IsActive();
+        t_AttentionLayout = s_Caller == g_AttentionLayoutReturn.GetRva() && IsActive();
         g_SetLayoutOffset(p_This, p_Offset);
         t_AttentionLayout = false;
     }
 
     const GameHooks::Site c_Sites[] = {
-        {
-            "world to HUD projection", { 0xA15970, 0xA1AE90 },
-            { 0x48, 0x8B, 0xC4, 0x48, 0x89, 0x48, 0x08, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x56, 0x48 },
-            reinterpret_cast<void*>(&ProjectDetour), reinterpret_cast<void**>(&g_Project)
-        },
-        {
-            "picture-in-picture viewport", { 0xA2D760, 0xA30090 },
-            { 0x48, 0x83, 0xEC, 0x38, 0x0F, 0x10, 0x89, 0xB8, 0x00, 0x00, 0x00, 0x0F, 0x28, 0x02, 0x0F, 0x2E },
-            reinterpret_cast<void*>(&PipViewportDetour), reinterpret_cast<void**>(&g_PipViewport)
-        },
-        {
-            "display info setter", { 0x169F920, 0x16A6EE0 },
-            { 0x4C, 0x8B, 0xDC, 0x55, 0x57, 0x49, 0x8D, 0x6B, 0xC8, 0x48, 0x81, 0xEC, 0x28, 0x01, 0x00, 0x00 },
-            reinterpret_cast<void*>(&SetDisplayInfoDetour), reinterpret_cast<void**>(&g_SetDisplayInfo)
-        },
-        {
-            "UI control position", { 0x14306B0, 0x1437CA0 },
-            { 0x48, 0x81, 0xEC, 0x18, 0x01, 0x00, 0x00, 0xF3, 0x0F, 0x10, 0x81, 0xD0, 0x01, 0x00, 0x00, 0x0F },
-            reinterpret_cast<void*>(&SetPositionDetour), reinterpret_cast<void**>(&g_SetPosition)
-        },
-        {
-            "UI control rotation", { 0x1430810, 0x1437E00 },
-            { 0x48, 0x81, 0xEC, 0x18, 0x01, 0x00, 0x00, 0xF3, 0x0F, 0x10, 0x81, 0xDC, 0x01, 0x00, 0x00, 0x0F },
-            reinterpret_cast<void*>(&SetRotationDetour), reinterpret_cast<void**>(&g_SetRotation)
-        },
-        {
-            "UI control layout offset", { 0x1430080, 0x1437670 },
-            { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0xF2, 0x0F, 0x10, 0x02, 0x48, 0x8B, 0xD9, 0xF2, 0x0F, 0x11 },
-            reinterpret_cast<void*>(&SetLayoutOffsetDetour), reinterpret_cast<void**>(&g_SetLayoutOffset)
-        },
+        { &g_ProjectAddress, reinterpret_cast<void*>(&ProjectDetour), reinterpret_cast<void**>(&g_Project) },
+        { &g_PipViewportAddress, reinterpret_cast<void*>(&PipViewportDetour), reinterpret_cast<void**>(&g_PipViewport) },
+        { &g_SetDisplayInfoAddress, reinterpret_cast<void*>(&SetDisplayInfoDetour), reinterpret_cast<void**>(&g_SetDisplayInfo) },
+        { &g_SetPositionAddress, reinterpret_cast<void*>(&SetPositionDetour), reinterpret_cast<void**>(&g_SetPosition) },
+        { &g_SetRotationAddress, reinterpret_cast<void*>(&SetRotationDetour), reinterpret_cast<void**>(&g_SetRotation) },
+        { &g_SetLayoutOffsetAddress, reinterpret_cast<void*>(&SetLayoutOffsetDetour), reinterpret_cast<void**>(&g_SetLayoutOffset) },
     };
 
     GameHooks::HookSet g_Hooks(c_Sites);
@@ -371,23 +395,27 @@ bool HudMirror::Prepare(void* p_Module, std::string* p_Error) {
         return true;
     }
 
-    if (!g_Hooks.Prepare(p_Module, p_Error)) {
-        return false;
-    }
-
-    // The maps' hooks have to come from the same version, the setters compare against their callers.
-    if (!MapMirror::Prepare(p_Module, g_Hooks.GetVersion(), g_SetDisplayInfo, p_Error)) {
-        g_Hooks.Remove();
+    if (!g_Addresses.Resolve(p_Module, p_Error) || !g_Hooks.Prepare(p_Module, p_Error)) {
         return false;
     }
 
     g_Base = reinterpret_cast<uintptr_t>(p_Module);
-    g_Version = g_Hooks.GetVersion();
+    g_MapError.clear();
+
+    // The rest of the HUD does not need the maps. Without their addresses, MapMirror never recognises a caller.
+    if (!MapMirror::Prepare(p_Module, g_SetDisplayInfo, &g_MapError)) {
+        Log::Error(c_Log, "The maps are not mirrored: {}", g_MapError);
+    }
+
     return true;
 }
 
 bool HudMirror::Install(void* p_Module, std::string* p_Error) {
-    return Prepare(p_Module, p_Error) && g_Hooks.Enable(p_Error) && MapMirror::Enable(p_Error);
+    return Prepare(p_Module, p_Error) && g_Hooks.Enable(p_Error) && (!MapMirror::IsPrepared() || MapMirror::Enable(p_Error));
+}
+
+const std::string& HudMirror::GetMapError() {
+    return g_MapError;
 }
 
 void HudMirror::Uninstall() {

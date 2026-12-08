@@ -4,16 +4,17 @@
 #pragma once
 
 #include <atomic>
+#include <string>
 
 /**
  * Moves the third person camera to 47's other shoulder without the blend the game plays on a key press.
  *
  * The world is mirrored, so the shoulder the camera looks over appears on the other side of the screen.
- * The field offsets were taken from the game versions in GameVersions, which IsCompatible verifies.
+ * The field offsets were taken from the game's own shoulder swap code, which IsCompatible looks for.
  */
 namespace ShoulderSwap {
-    /** Compares the game's own shoulder swap code with the versions the offsets were taken from. */
-    bool IsCompatible(const void* p_Module);
+    /** Whether the game's own shoulder swap code still uses the same offsets. */
+    bool IsCompatible(const void* p_Module, std::string* p_Error);
 
     struct State {
         bool m_Side = true;

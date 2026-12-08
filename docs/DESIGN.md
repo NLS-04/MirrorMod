@@ -33,6 +33,14 @@ The UI is not mirrored, so everything in it that refers to the world has to be m
 - The two maps are Scaleform containers. A negative scale mirrors a whole map with its markers, and the markers are then turned back one by one to stay readable. Markers that turn with their entity stay mirrored, because that is what reverses their direction.
 - The picture-in-picture is part of the world image, so it is drawn in the opposite corner and the flip brings it back. Its rectangle is only sent while a level loads, so toggling the mod has to send it again.
 
+## Addresses inside the game
+
+The launchers ship builds of their own. They have the same version number and the same code, but linked differently, so almost everything is at another address. The mod therefore does not look at the version number or the launcher. It takes a known build if its code is found at the listed addresses, and searches for patterns otherwise.
+
+The known addresses come first because they are the ones that were tested in the game, and because they need no search. Return addresses cannot be confirmed on their own in a known build, so they are trusted along with the functions of their group. In a search each of them has its own pattern.
+
+HUD and maps are separate groups. If only the maps cannot be found, the prompts and markers are still corrected.
+
 ## The toggle key
 
 The key is read with `GetAsyncKeyState` rather than the game's input system. Bindings there cannot be changed once registered and only know the engine's own key names, which would make a freely chosen key hard to validate.

@@ -17,7 +17,7 @@
  * The picture-in-picture is drawn into the world image before the flip, so it is placed in the opposite corner and the
  * flip brings it back to its original one.
  *
- * The hook sites are specific to the game versions in GameVersions, see GameHooks. The maps are handled by MapMirror.
+ * The hooks need addresses inside the game, see GameAddress. The maps are handled by MapMirror.
  */
 namespace HudMirror {
     struct Stats {
@@ -36,6 +36,9 @@ namespace HudMirror {
     /** Enables the hooks, preparing them first if that did not happen yet. Must not run under the loader lock. */
     bool Install(void* p_Module, std::string* p_Error);
     void Uninstall();
+
+    /** Why the maps could not be prepared, or empty. The rest of the HUD works without them. */
+    const std::string& GetMapError();
 
     void SetActive(bool p_Active);
 

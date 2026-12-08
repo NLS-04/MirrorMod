@@ -5,7 +5,10 @@
 
 #include "TestSupport.h"
 
+#include "core/CodePattern.h"
+#include "core/GameAddress.h"
 #include "core/GameHooks.h"
+#include "core/GamePlatform.h"
 #include "core/Hotkey.h"
 #include "core/Log.h"
 #include "core/VtableHook.h"
@@ -131,78 +134,129 @@ namespace {
         DeleteFileW(s_Path.c_str());
     }
 
-    void TestVersionRefusal() {
-        std::vector<uint8_t> s_FakeModule(0x1000);
-        int s_Target = 0;
-        void* s_Original = nullptr;
+    void TestPattern() {
+        const uint8_t s_Code[] = { 0x90, 0x48, 0x8B, 0x0D, 0x11, 0x22, 0x33, 0x44, 0xFF, 0x50, 0x68, 0x90 };
+        const CodePattern s_Pattern("48 8B 0D ? ? ? ? FF 50 68");
+        const uint8_t* s_First = nullptr;
 
-        GameVersions::Rva s_Rva;
-        s_Rva.fill(0x100);
+        Check(s_Pattern.GetSize() == 10, "a question mark counts as one byte");
+        Check(s_Pattern.Matches(s_Code + 1) && !s_Pattern.Matches(s_Code), "a pattern matches at its place only");
+        Check(s_Pattern.Find(s_Code, sizeof(s_Code), &s_First) == 1 && s_First == s_Code + 1, "and is found there");
+        Check(s_Pattern.Find(s_Code, 11, &s_First) == 1 && s_Pattern.Find(s_Code, 10, &s_First) == 0, "up to the last byte, but not beyond it");
+        Check(s_Pattern.Find(s_Code, 3, &s_First) == 0, "a range shorter than the pattern has no match");
 
-        const GameHooks::Site s_Sites[] = {
-            { "test site", s_Rva, { 0x48, 0x89 }, &s_Target, &s_Original },
-        };
+        std::vector<uint8_t> s_Twice(s_Code, s_Code + sizeof(s_Code));
+        s_Twice.insert(s_Twice.end(), s_Code, s_Code + sizeof(s_Code));
+        s_Twice.insert(s_Twice.end(), s_Code, s_Code + sizeof(s_Code));
+        Check(s_Pattern.Find(s_Twice.data(), s_Twice.size(), &s_First) == 2, "more than one match is reported");
 
-        GameHooks::HookSet s_Hooks(s_Sites);
-        std::string s_Error;
+        const uint8_t s_Zeroes[4] {};
+        Check(CodePattern("00 00").Find(s_Zeroes, sizeof(s_Zeroes), &s_First) == 2, "matches may overlap");
 
-        Check(!s_Hooks.Prepare(s_FakeModule.data(), &s_Error), "an unknown game version is refused");
-        Check(Contains(s_Error, "test site") && Contains(s_Error, "0x100") && Contains(s_Error, "does not match"), "the error names the site");
-        Check(!s_Hooks.IsPrepared() && !s_Hooks.Enable(&s_Error), "nothing can be enabled afterwards");
+        // Every place must be tried, whatever the search skips.
+        const uint8_t s_Repeated[] = { 0xAA, 0xAA, 0xAA, 0xAB, 0xAA, 0xAA, 0xAC };
+        Check(CodePattern("AA AA AB").Find(s_Repeated, sizeof(s_Repeated), &s_First) == 1 && s_First == s_Repeated + 1, "a repeated start hides no match");
 
-        Check(!GameHooks::CodeMatches(reinterpret_cast<const void*>(0x10), s_FakeModule.data(), 4), "unreadable code does not match, and does not crash");
+        const auto* s_Unreadable = reinterpret_cast<const uint8_t*>(0x10);
+        Check(!s_Pattern.Matches(s_Unreadable) && s_Pattern.Find(s_Unreadable, 0x100, &s_First) == 0, "unreadable memory does not match, and does not crash");
     }
 
-    void TestVersionChoice() {
-        std::vector<uint8_t> s_FakeModule(0x1000);
-        int s_Target = 0;
-        void* s_Original = nullptr;
+    constexpr uintptr_t c_FakeCode = 0x1000;
+    constexpr uintptr_t c_FakeData = 0x2000;
 
-        // Each version has the function at its own address, and only the newest one's is present.
-        GameVersions::Rva s_Rva;
+    /** A module with a section of code and one of data, and nothing in them. */
+    std::vector<uint8_t> MakeFakeModule() {
+        std::vector<uint8_t> s_Module(0x3000);
+
+        auto* s_Dos = reinterpret_cast<IMAGE_DOS_HEADER*>(s_Module.data());
+        s_Dos->e_magic = IMAGE_DOS_SIGNATURE;
+        s_Dos->e_lfanew = 0x80;
+
+        auto* s_Headers = reinterpret_cast<IMAGE_NT_HEADERS*>(s_Module.data() + s_Dos->e_lfanew);
+        s_Headers->Signature = IMAGE_NT_SIGNATURE;
+        s_Headers->FileHeader.NumberOfSections = 2;
+        s_Headers->FileHeader.SizeOfOptionalHeader = sizeof(IMAGE_OPTIONAL_HEADER);
+
+        IMAGE_SECTION_HEADER* s_Sections = IMAGE_FIRST_SECTION(s_Headers);
+        s_Sections[0].VirtualAddress = c_FakeCode;
+        s_Sections[0].Misc.VirtualSize = 0x1000;
+        s_Sections[0].Characteristics = IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ;
+        s_Sections[1].VirtualAddress = c_FakeData;
+        s_Sections[1].Misc.VirtualSize = 0x1000;
+        s_Sections[1].Characteristics = IMAGE_SCN_MEM_READ;
+        return s_Module;
+    }
+
+    void TestAddresses() {
+        // The last known build has the function at 0x1140, and the others somewhere else.
+        GameVersions::Rva s_FunctionRva;
+        GameVersions::Rva s_InsideRva;
+        GameVersions::Rva s_DataRva;
 
         for (size_t i = 0; i < GameVersions::Count; ++i) {
-            s_Rva[i] = 0x100 + i * 0x40;
+            const uintptr_t s_Moved = (GameVersions::Count - 1 - i) * 0x40;
+            s_FunctionRva[i] = 0x1140 + s_Moved;
+            s_InsideRva[i] = 0x1147 + s_Moved;
+            s_DataRva[i] = 0x2100 + s_Moved;
         }
 
-        const uint8_t s_Code[] = { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57 };
-        const size_t s_Newest = GameVersions::Count - 1;
-        memcpy(s_FakeModule.data() + s_Rva[s_Newest], s_Code, sizeof(s_Code));
+        AddressGroup s_Group("test");
+        GameAddress s_Function(s_Group, "test function", s_FunctionRva, "48 89 5C 24 08 57 E8 ? ? ? ? 48 8B 0D ? ? ? ? C3");
+        GameAddress s_Inside(s_Group, "test return", s_InsideRva, "57 E8 ? ? ? ? 48 8B 0D", 6);
+        GameAddress s_Data(s_Group, "test data", s_DataRva, "48 8B 0D ? ? ? ? C3", 3, GameAddress::Kind::Reference);
+        GameAddress s_Text(s_Group, "test text", s_DataRva, "54 65 78 74 00", 0, GameAddress::Kind::Constant);
 
-        const GameHooks::Site s_Sites[] = {
-            { "test site", s_Rva, { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57 }, &s_Target, &s_Original },
-        };
-
-        Check(GameHooks::FindVersion(s_FakeModule.data(), s_Sites) == s_Newest, "the version whose code matches is chosen");
-
-        // The rest of the signature is zero, which the module has after the code too. A shorter comparison skips it.
-        const GameHooks::Site s_Short[] = {
-            { "short site", s_Rva, { 0x48, 0x89, 0x5C, 0xFF }, &s_Target, &s_Original, 3 },
-        };
-
-        Check(GameHooks::FindVersion(s_FakeModule.data(), s_Short) == s_Newest, "only the given part of a signature is compared");
-
-        memset(s_FakeModule.data() + s_Rva[s_Newest], 0xCC, sizeof(s_Code));
-        Check(GameHooks::FindVersion(s_FakeModule.data(), s_Sites) == GameHooks::c_AnyVersion, "no version matches changed code");
-
-        memcpy(s_FakeModule.data() + s_Rva[s_Newest], s_Code, sizeof(s_Code));
-
-        void* s_Address = nullptr;
-        const GameHooks::Import s_Imports[] = {
-            { "test import", s_Rva, { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57 }, &s_Address },
+        // The function calls something and loads from 0x2180.
+        const auto s_Place = [](std::vector<uint8_t>& p_Module, uintptr_t p_Rva, uintptr_t p_TextRva) {
+            uint8_t s_Code[] = { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0xE8, 1, 2, 3, 4, 0x48, 0x8B, 0x0D, 0, 0, 0, 0, 0xC3 };
+            const auto s_Distance = static_cast<int32_t>(0x2180 - (p_Rva + 18));
+            memcpy(s_Code + 14, &s_Distance, sizeof(s_Distance));
+            memcpy(p_Module.data() + p_Rva, s_Code, sizeof(s_Code));
+            memcpy(p_Module.data() + p_TextRva, "Text", 5);
         };
 
         std::string s_Error;
-        Check(GameHooks::ResolveImports(s_FakeModule.data(), s_Imports, s_Newest, &s_Error), "an import resolves for its version");
-        Check(s_Address == s_FakeModule.data() + s_Rva[s_Newest], "and points at that version's address");
+        const size_t s_Newest = GameVersions::Count - 1;
 
-        if (s_Newest > 0) {
-            s_Address = nullptr;
-            Check(!GameHooks::ResolveImports(s_FakeModule.data(), s_Imports, 0, &s_Error) && s_Address == nullptr, "but not for another version");
-            Check(Contains(s_Error, "test import") && Contains(s_Error, "does not match"), "the error names the import");
-        }
+        std::vector<uint8_t> s_Known = MakeFakeModule();
+        s_Place(s_Known, s_FunctionRva[s_Newest], s_DataRva[s_Newest]);
+        Check(s_Group.Resolve(s_Known.data(), &s_Error), "a known build is recognised by its code");
+        Check(s_Function.GetRva() == 0x1140 && s_Inside.GetRva() == 0x1147 && s_Data.GetRva() == 0x2100, "and every address is the listed one");
+        Check(s_Function.In<uint8_t*>(s_Known.data()) == s_Known.data() + 0x1140, "which is relative to the module");
 
-        Check(!GameHooks::ResolveImports(s_FakeModule.data(), s_Imports, GameHooks::c_AnyVersion, &s_Error), "imports need a chosen version");
+        std::vector<uint8_t> s_Unknown = MakeFakeModule();
+        s_Place(s_Unknown, 0x1777, 0x2345);
+        Check(s_Group.Resolve(s_Unknown.data(), &s_Error), "an unknown build is searched");
+        Check(s_Function.GetRva() == 0x1777 && s_Inside.GetRva() == 0x1777 + 11, "which finds functions and places inside them");
+        Check(s_Data.GetRva() == 0x2180, "and the data an instruction uses");
+        Check(s_Text.GetRva() == 0x2345, "and constants");
+
+        // The second function makes three patterns ambiguous, but not the text.
+        s_Place(s_Unknown, 0x1888, 0x2345);
+        Check(!s_Group.Resolve(s_Unknown.data(), &s_Error), "a pattern with several matches is refused");
+        Check(Contains(s_Error, "3 of 4") && Contains(s_Error, "test function") && !Contains(s_Error, "test text"), "the error names what is missing");
+        Check(s_Function.GetRva() == 0 && s_Text.GetRva() == 0, "and the addresses that were found are dropped");
+
+        // The distance leads into the code, so the instruction cannot be the one that was meant.
+        std::vector<uint8_t> s_Strange = MakeFakeModule();
+        s_Place(s_Strange, 0x1777, 0x2345);
+        memset(s_Strange.data() + 0x1777 + 14, 0, 4);
+        Check(!s_Group.Resolve(s_Strange.data(), &s_Error) && Contains(s_Error, "1 of 4") && Contains(s_Error, "test data"), "a reference has to lead to data");
+
+        std::vector<uint8_t> s_Empty(0x3000);
+        Check(!s_Group.Resolve(s_Empty.data(), &s_Error) && Contains(s_Error, "4 of 4") && Contains(s_Error, "does not match"), "a module without the code is refused");
+
+        int s_Target = 0;
+        void* s_Original = nullptr;
+        const GameHooks::Site s_Sites[] = { { &s_Function, &s_Target, &s_Original } };
+        GameHooks::HookSet s_Hooks(s_Sites);
+
+        Check(!s_Hooks.Prepare(s_Empty.data(), &s_Error) && Contains(s_Error, "test function"), "an address that was not found cannot be hooked");
+        Check(!s_Hooks.IsPrepared() && !s_Hooks.Enable(&s_Error), "nothing can be enabled afterwards");
+    }
+
+    void TestPlatform() {
+        Check(GamePlatform::Detect() == GamePlatform::Id::Unknown, "a program without a launcher's library belongs to none");
     }
 
     void TestVtableHook() {
@@ -227,8 +281,9 @@ int main() {
     TestPressDetector();
     TestCapture();
     TestLog();
-    TestVersionRefusal();
-    TestVersionChoice();
+    TestPattern();
+    TestAddresses();
+    TestPlatform();
     TestVtableHook();
 
     return Finish();

@@ -4,6 +4,7 @@
 #include "MirrorMod.h"
 
 #include "audio/AudioHooks.h"
+#include "core/GameAddress.h"
 #include "core/Log.h"
 #include "diagnostics/UiTrace.h"
 #include "hud/HudMirror.h"
@@ -127,6 +128,7 @@ void MirrorMod::DrawToggleKey() {
 void MirrorMod::DrawProblems() {
     DrawProblem("Renderer error", m_FrameMirror.GetError());
     DrawProblem("HUD error", m_HudError);
+    DrawProblem("Map error", HudMirror::GetMapError());
     DrawProblem("Audio error", m_AudioError);
 
     if (m_FrameMirror.IsEnginePathDisabled()) {
@@ -216,9 +218,10 @@ void MirrorMod::DrawDeveloper() {
 
     if (ImGui::Checkbox("Verbose log", &s_Verbose)) {
         Log::SetVerbose(s_Verbose);
+        AddressGroup::LogAllDetails();
     }
 
-    Tooltip("Adds the DEBUG lines to MirrorMod.log.");
+    Tooltip("Adds the DEBUG lines to MirrorMod.log, starting with how each address inside the game was found.");
 
     bool s_LogActions = m_LogActions;
 
@@ -247,6 +250,7 @@ void MirrorMod::DrawDeveloper() {
 void MirrorMod::DrawAbout() {
     // The Appropriate Legal Notices of the GPL. NOTICE requires derived works to keep the attribution here.
     ImGui::Text("MirrorMod %s by %s", MIRRORMOD_VERSION, c_Author);
+    ImGui::Text("Game version %s", m_GameBuild.c_str());
     ImGui::Text("Copyright (C) 2026 %s", c_Author);
     ImGui::Spacing();
     DrawWrapped(

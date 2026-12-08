@@ -12,8 +12,8 @@
  * The scene counts as playing some frames before the loading image disappears. The game announces that moment itself
  * with its event "LoadScreenGone", so that is what the mirror waits for.
  *
- * The hook site is specific to the game versions in GameVersions. On another version Prepare refuses and the event never arrives,
- * which leaves only the timeout.
+ * The hook needs addresses inside the game, see GameAddress. If they are not found, Prepare refuses and the event never
+ * arrives, which leaves only the timeout.
  */
 namespace SceneEvents {
     /** Creates the hook without enabling it, which is safe under the loader lock. */

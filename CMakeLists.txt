@@ -29,11 +29,17 @@ add_compile_definitions(NOMINMAX)
 add_library(MirrorModCore STATIC
     src/audio/AudioHooks.cpp
     src/audio/AudioHooks.h
+    src/core/CodePattern.cpp
+    src/core/CodePattern.h
+    src/core/GameAddress.cpp
+    src/core/GameAddress.h
     src/core/GameHooks.cpp
     src/core/GameHooks.h
-    src/core/GameVersions.h
     src/core/GameMemory.cpp
     src/core/GameMemory.h
+    src/core/GamePlatform.cpp
+    src/core/GamePlatform.h
+    src/core/GameVersions.h
     src/core/Hotkey.cpp
     src/core/Hotkey.h
     src/core/Log.cpp
@@ -114,6 +120,11 @@ if (MIRRORMOD_BUILD_TESTS)
     add_mirror_test(CoreTest)
     add_mirror_test(HudMirrorTest)
     add_mirror_test(UiTraceTest)
+
+    # Skipped unless MIRRORMOD_GAME_EXE names the game's executable.
+    add_mirror_test(AddressTest)
+    set_tests_properties(AddressTest PROPERTIES SKIP_RETURN_CODE 77)
+
     add_mirror_test(AudioSwapTest)
 
     # Exercises the flip pass and the command list hooks on the real GPU.

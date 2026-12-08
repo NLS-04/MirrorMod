@@ -4,6 +4,7 @@
 #include "MirrorMod.h"
 
 #include "audio/AudioHooks.h"
+#include "core/GamePlatform.h"
 #include "core/Log.h"
 #include "diagnostics/UiObjectDescriber.h"
 #include "diagnostics/UiTrace.h"
@@ -75,6 +76,13 @@ namespace {
         );
     }
 
+    /** When the running executable was linked, which tells apart two builds with the same version number. */
+    uint32_t BuildStamp() {
+        const auto* s_Module = static_cast<const uint8_t*>(GameModule());
+        const auto* s_Dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(s_Module);
+        return reinterpret_cast<const IMAGE_NT_HEADERS*>(s_Module + s_Dos->e_lfanew)->FileHeader.TimeDateStamp;
+    }
+
     bool IsHorizontalLook(const char* p_Name) {
         return strcmp(p_Name, "eIAKBMLookHorizontal") == 0 || strcmp(p_Name, "eIAStickRightHorizontal_Analog") == 0 ||
             strcmp(p_Name, "eIAStickRightHorizontal_Raw") == 0;
@@ -137,18 +145,21 @@ void MirrorMod::Init() {
 
 void MirrorMod::OnEngineInitialized() {
     Log::Open(ModFolderFile(L"MirrorMod.log"), &ForwardToConsole);
-    Log::Info(c_Log, "MirrorMod {} running on game version {}.", MIRRORMOD_VERSION, GameVersion());
+
+    m_GameBuild = std::format("{} ({})", GameVersion(), GamePlatform::Name(GamePlatform::Detect()));
+    Log::Info(c_Log, "MirrorMod {} running on game version {}, build {:08x}.", MIRRORMOD_VERSION, m_GameBuild, BuildStamp());
 
     m_Settings.Load();
     m_SettingsPending = true;
 
-    m_ShoulderUsable = ShoulderSwap::IsCompatible(GameModule());
+    std::string s_Error;
+    m_ShoulderUsable = ShoulderSwap::IsCompatible(GameModule(), &s_Error);
 
     if (!m_ShoulderUsable) {
-        Log::Warning(c_Log, "The shoulder swap does not match this game version and is off.");
+        Log::Warning(c_Log, "The shoulder swap is off: {}", s_Error);
     }
 
-    if (std::string s_Error; !SceneEvents::Install(&s_Error)) {
+    if (!SceneEvents::Install(&s_Error)) {
         Log::Warning(c_Log, "Scene events failed: {}. Mirroring after loading relies on the timeout.", s_Error);
     }
 

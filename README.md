@@ -86,12 +86,12 @@ Valid values for `toggle_key`: `A`-`Z`, `0`-`9`, `F1`-`F24`, `Numpad0`-`Numpad9`
 - Some icons on the vertically mirrored pause menu map, such as the briefcase, are upside down.
 - The audio swap applies to all sound of the game, including menus.
 - Menus with a 3D background are mirrored.
-- The mod works only with the game versions in the table above. After a game update, the affected parts switch themselves off instead of crashing, until the mod is updated.
+- The mod was made with the Steam builds of the game versions in the table above. In any other build, such as the one from Epic Games or one after a game update, it searches for the code it needs. Parts whose code is not found switch themselves off instead of crashing, until the mod is updated.
 - Switch the mod off before unloading it in the SDK menu, since GPU work may still be in flight.
 
 ## Troubleshooting
 
-`Retail/mods/MirrorMod.log` is rewritten on every game start and flushed after every line, so it survives crashes. It starts with the mod and game version, and every line has the same columns: time, level (`DEBUG`, `INFO`, `WARN`, `ERROR`), the part of the mod, and the message.
+`Retail/mods/MirrorMod.log` is rewritten on every game start and flushed after every line, so it survives crashes. It contains the version of the mod, the version of the game and the launcher it belongs to, and every line has the same columns: time, level (`DEBUG`, `INFO`, `WARN`, `ERROR`), the part of the mod, and the message.
 
 ```
 14:03:27.512 WARN  render   Flip rehearsal failed, falling back to flipping whole frames: ...
@@ -101,7 +101,8 @@ Warnings and errors also appear in the SDK console. A problem that repeats is lo
 
 | Log message | Meaning |
 |---|---|
-| `... does not match this game version` | The game was updated, the affected part stays off |
+| `... addresses by pattern ..., the build is not a known one` | The game comes from another launcher or was updated, and the mod searched for the code it needs |
+| `The code does not match this game version, ...` | That search failed for the listed addresses, the affected part stays off |
 | `Flip rehearsal failed` | The render target cannot be flipped in the engine's command list. Whole frames are flipped instead, including the UI |
 | `A frame with N UI draws missed the flip` | That frame's UI got mirrored, usually visible as a flicker |
 | `A fault occurred in the engine's UI objects` | Map mirroring is off until the next start |
@@ -169,9 +170,10 @@ ctest --test-dir _build/vs-release -C RelWithDebInfo --output-on-failure
 
 | Test | Covers | Needs |
 |---|---|---|
-| `CoreTest` | Log, hotkey, hooking helpers | |
+| `CoreTest` | Log, hotkey, address search, hooking helpers | |
 | `HudMirrorTest` | Arithmetic of the HUD and map corrections, shoulder swap | |
 | `UiTraceTest` | The UI trace | |
+| `AddressTest` | Every address and pattern against the real game, see [below](#supporting-a-new-game-version) | `MIRRORMOD_GAME_EXE`, skipped without it |
 | `MirrorFlipTest` | The GPU flip pass and the command list hooks | A D3D12 GPU |
 | `AudioSwapTest` | The WASAPI channel swap | A playback device |
 
@@ -183,7 +185,7 @@ Whether the corrections hit the right places in the game can only be checked by 
 |---|---|
 | `src/MirrorMod.*`, `MirrorModUi.cpp` | The plugin: lifecycle, game hooks, input, and its window |
 | `src/Settings.*` | The options and their ini file |
-| `src/core/` | Log, toggle key, and the hooking helpers |
+| `src/core/` | Log, toggle key, the addresses inside the game, and the hooking helpers |
 | `src/render/` | `FrameMirror` decides where a frame is flipped, `MirrorFlip` is the GPU pass, `CommandListHooks` finds the engine's command list |
 | `src/hud/` | `HudMirror` corrects HUD elements, `MapMirror` the two maps |
 | `src/audio/` | The WASAPI channel swap |
@@ -202,14 +204,33 @@ The `Developer` section of the mod's window offers more, none of it stored betwe
 
 | Tool | Result |
 |---|---|
-| Verbose log | Adds the `DEBUG` lines, such as loading stages and render target choices |
+| Verbose log | Adds the `DEBUG` lines, such as loading stages and render target choices. Switching it on first lists every address inside the game, and whether it was found by RVA, by pattern or not at all |
 | Trace next 60 frames | One `frame` line per frame: UI passes, UI draws and where the frame was flipped |
 | Log used input actions | Names every input action once when it is first used |
 | Record UI trace | `Retail/mods/MirrorMod-uitrace.log`, what the engine tells the UI, grouped by kind of call |
 
 ## Supporting a new game version
 
-All addresses are relative to the game's executable and listed next to their use, one per known game version in the order of `src/core/GameVersions.h`. Each hooked or called function comes with its first bytes. Every group of hooks takes the version whose bytes all match, so the mod supports several versions at once, and an unknown one switches the affected part off instead of crashing. To support a new version, add it to `GameVersions.h` and give every address a value for it: functions usually only move, and the return addresses inside them move by the same amount. `Record UI trace` shows which game code writes which UI values. Update the compatibility table at the top of this README afterwards.
+All addresses are relative to the game's executable and listed next to their use as a `GameAddress`, which has
+
+- one RVA per known build, in the order of `src/core/GameVersions.h`, and
+- a pattern, the bytes around that place with a `?` for everything the linker decides.
+
+The addresses of one part of the mod form a group. It takes the known build in which the first bytes of all its functions match. If there is none, it searches for every pattern, which takes about a quarter of a second in total. A pattern has to match exactly once, and a group with a missing address switches its part of the mod off.
+
+So a new build may work without any change. Switch on `Verbose log` to see what was found. The addresses listed there are the RVAs to add if the build should become a known one, which saves the search: give it an entry in `GameVersions.h`, and every address a value. A build from another launcher is an entry like any other. If a pattern is not found, the code around it has changed and has to be looked at. `Record UI trace` shows which game code writes which UI values.
+
+`AddressTest` checks all of that without starting the game. It needs the newest build listed in `GameVersions.h`:
+
+```powershell
+$env:MIRRORMOD_GAME_EXE = "C:\Steam\steamapps\common\HITMAN 3\Retail\HITMAN3.exe"
+```
+
+```powershell
+ctest --test-dir _build/vs-release -C RelWithDebInfo -R AddressTest --output-on-failure
+```
+
+Update the compatibility table at the top of this README afterwards.
 
 ## Versioning
 

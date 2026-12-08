@@ -305,7 +305,7 @@ int main() {
 
     // Zeroes where the game's code would be: an unknown version must leave everything alone.
     std::vector<uint8_t> s_FakeModule(0x1700000);
-    Check(!ShoulderSwap::IsCompatible(s_FakeModule.data()), "the shoulder swap refuses an unknown game version");
+    Check(!ShoulderSwap::IsCompatible(s_FakeModule.data(), nullptr), "the shoulder swap refuses an unknown game version");
 
     std::vector<uint8_t> s_FakeEventModule(0x2000000);
     std::string s_EventError;

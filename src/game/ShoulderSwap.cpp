@@ -3,7 +3,7 @@
 
 #include "game/ShoulderSwap.h"
 
-#include "core/GameHooks.h"
+#include "core/GameAddress.h"
 #include "core/GameMemory.h"
 #include "core/Log.h"
 
@@ -31,15 +31,17 @@ namespace {
     constexpr size_t c_CameraSide = 0x834;
     constexpr size_t c_CameraSidePosition = 0x8DC;
 
-    // The end of the game's own swap handler, which contains every offset of the camera used here.
-    constexpr GameVersions::Rva c_SwapCodeRva = { 0x2FE8D3, 0x318C53 };
-    const uint8_t c_SwapCode[] = {
-        0x48, 0x8B, 0x83, 0xB0, 0x13, 0x00, 0x00, 0x48, 0x8B, 0x88, 0xD8, 0x02, 0x00, 0x00, 0x0F, 0xB6, 0x81, 0x34, 0x08, 0x00, 0x00,
-        0x84, 0xC0, 0xC6, 0x81, 0x71, 0x07, 0x00, 0x00, 0x00, 0x41, 0x0F, 0x94, 0xC0, 0x41, 0x3A, 0xC0, 0x74, 0x40, 0x48, 0x8B, 0x41,
-        0x10, 0xC7, 0x81, 0x28, 0x08, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3F, 0x48, 0x8B, 0x90, 0x80, 0x02, 0x00, 0x00, 0x48, 0x85, 0xD2,
-        0x74, 0x09, 0x8B, 0x42, 0x28, 0x89, 0x81, 0x28, 0x08, 0x00, 0x00, 0x8B, 0x81, 0xDC, 0x08, 0x00, 0x00, 0x89, 0x81, 0x30, 0x08,
-        0x00, 0x00, 0x44, 0x88, 0x81, 0x34, 0x08, 0x00, 0x00, 0xC7, 0x81, 0x2C, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-    };
+    AddressGroup g_Addresses("shoulder");
+
+    // The end of the game's own swap handler, which contains every offset of the camera used here. It is never called or
+    // hooked, but finding it unchanged proves the offsets, so all of it is compared in a known build too.
+    GameAddress g_SwapCode(
+        g_Addresses, "shoulder swap code", { 0x2FE8D3, 0x318C53 },
+        "48 8B 83 B0 13 00 00 48 8B 88 D8 02 00 00 0F B6 81 34 08 00 00 84 C0 C6 81 71 07 00 00 00 41 0F 94 C0 41 3A "
+        "C0 74 40 48 8B 41 10 C7 81 28 08 00 00 00 00 80 3F 48 8B 90 80 02 00 00 48 85 D2 74 09 8B 42 28 89 81 28 08 "
+        "00 00 8B 81 DC 08 00 00 89 81 30 08 00 00 44 88 81 34 08 00 00 C7 81 2C 08 00 00 00 00 00 00",
+        0, GameAddress::Kind::Code, CodePattern::c_MaxSize
+    );
 
     Log::Budget g_SwapLines(24);
 
@@ -49,19 +51,8 @@ namespace {
     }
 }
 
-bool ShoulderSwap::IsCompatible(const void* p_Module) {
-    if (p_Module == nullptr) {
-        return false;
-    }
-
-    // The code carries every offset used here, so finding it unchanged in any known version is enough.
-    for (const uintptr_t s_Rva : c_SwapCodeRva) {
-        if (GameHooks::CodeMatches(static_cast<const uint8_t*>(p_Module) + s_Rva, c_SwapCode, sizeof(c_SwapCode))) {
-            return true;
-        }
-    }
-
-    return false;
+bool ShoulderSwap::IsCompatible(const void* p_Module, std::string* p_Error) {
+    return g_Addresses.Resolve(p_Module, p_Error);
 }
 
 bool ShoulderSwap::GetState(const void* p_Hero, State* p_State) {

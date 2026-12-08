@@ -391,22 +391,25 @@ namespace {
         return g_DataWrapper(p_This, p_Name, p_Object, p_Fourth);
     }
 
+    AddressGroup g_Addresses("trace");
+
+    GameAddress g_InvokeAddress(
+        g_Addresses, "generic UI invoke", { 0x12E060, 0x12E330 },
+        "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 56 41 57 48 8D 6C 24 C1 48 81 EC A0 00 00 00 48 8B F9"
+    );
+    GameAddress g_ObjectWrapperAddress(
+        g_Addresses, "typed object wrapper", { 0x142F430, 0x1436A20 },
+        "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 60 48 8B 41 60 48 8B F9 48 83 C1 60 49 8B D8"
+    );
+    GameAddress g_DataWrapperAddress(
+        g_Addresses, "data wrapper", { 0x1437950, 0x143EF40 },
+        "48 89 5C 24 08 48 89 74 24 10 57 48 81 EC 90 00 00 00 66 0F 6F 05 ? ? ? ? 48 8B DA 33 F6 48 8D 54 24 60"
+    );
+
     const GameHooks::Site c_Sites[] = {
-        {
-            "generic UI invoke", { 0x12E060, 0x12E330 },
-            { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18, 0x55 },
-            reinterpret_cast<void*>(&InvokeDetour), reinterpret_cast<void**>(&g_Invoke)
-        },
-        {
-            "typed object wrapper", { 0x142F430, 0x1436A20 },
-            { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57, 0x48, 0x83, 0xEC, 0x60, 0x48 },
-            reinterpret_cast<void*>(&ObjectWrapperDetour), reinterpret_cast<void**>(&g_ObjectWrapper)
-        },
-        {
-            "data wrapper", { 0x1437950, 0x143EF40 },
-            { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57, 0x48, 0x81, 0xEC, 0x90, 0x00 },
-            reinterpret_cast<void*>(&DataWrapperDetour), reinterpret_cast<void**>(&g_DataWrapper)
-        },
+        { &g_InvokeAddress, reinterpret_cast<void*>(&InvokeDetour), reinterpret_cast<void**>(&g_Invoke) },
+        { &g_ObjectWrapperAddress, reinterpret_cast<void*>(&ObjectWrapperDetour), reinterpret_cast<void**>(&g_ObjectWrapper) },
+        { &g_DataWrapperAddress, reinterpret_cast<void*>(&DataWrapperDetour), reinterpret_cast<void**>(&g_DataWrapper) },
     };
 
     GameHooks::HookSet g_Hooks(c_Sites);
@@ -586,12 +589,12 @@ void UiTrace::NoteViewport(float p_X, float p_Y, float p_Width, float p_Height, 
 }
 
 bool UiTrace::Prepare(void* p_Module, std::string* p_Error) {
-    return g_Hooks.Prepare(p_Module, p_Error);
+    return g_Hooks.IsPrepared() || (g_Addresses.Resolve(p_Module, p_Error) && g_Hooks.Prepare(p_Module, p_Error));
 }
 
 bool UiTrace::Install(void* p_Module, DescribeObject_t p_Describe, std::string* p_Error) {
     g_Describe = p_Describe;
-    return g_Hooks.Prepare(p_Module, p_Error) && g_Hooks.Enable(p_Error);
+    return Prepare(p_Module, p_Error) && g_Hooks.Enable(p_Error);
 }
 
 void UiTrace::Uninstall() {

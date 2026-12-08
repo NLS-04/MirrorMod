@@ -71,6 +71,9 @@ private:
     ShoulderSwap::Controller m_Shoulder;
     bool m_ShoulderUsable = false;
 
+    // Version and launcher of the running game, for the log and the window.
+    std::string m_GameBuild = "unknown";
+
     ZInputAction m_MoveLeftAction;
     ZInputAction m_MoveRightAction;
 
