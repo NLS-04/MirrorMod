@@ -1,8 +1,18 @@
 # Changelog
 
-All notable changes to MirrorMod are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+## [1.1.1] - 2026-12-08
 
-The section of a version is used as the notes of its GitHub release, so every version needs one before it is released.
+Built against ZHM Mod SDK v4.2.1, for game versions 3.290.1.0 and 3.300.0.0.
+
+### Added
+
+- In a build of the game the mod does not know, such as the one from Epic Games, it searches for the code it needs instead of switching the affected parts off right away.
+- The log and the About section name the launcher the game belongs to.
+- The verbose log lists how each address inside the game was found: by its known place, by the search, or not at all.
+
+### Changed
+
+- The maps no longer depend on the same check as the other HUD corrections. If only the code of the maps is not found, prompts, markers and arrows are still corrected.
 
 ## [1.1.0] - 2026-12-02
 
@@ -28,3 +38,9 @@ First release, built against ZHM Mod SDK v4.2.1 for game version 3.290.1.0.
 - The third person camera moves to the other shoulder.
 - Toggle key (default `F7`), a settings window in the SDK overlay and `mirrormod.ini`.
 - A log file and developer tools for tracing frames, input and the UI.
+
+
+### Notes
+All notable changes to MirrorMod are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+The section of a version is used as the notes of its GitHub release, so every version needs one before it is released.

@@ -8,6 +8,7 @@ A mirror mode for HITMAN: World of Assassination, built as a [ZHM Mod SDK](https
 
 | MirrorMod | ZHM Mod SDK | Game version |
 |---|---|---|
+| 1.1.1 | v4.2.1 | 3.290.1.0, 3.300.0.0 |
 | 1.1.0 | v4.2.1 | 3.290.1.0, 3.300.0.0 |
 | 1.0.0 | v4.2.1 | 3.290.1.0 |
 
@@ -245,22 +246,23 @@ The version in `project(MirrorMod VERSION x.y.z)` in [CMakeLists.txt](CMakeLists
 | Build | Version | Where |
 |---|---|---|
 | Release | `1.0.0` | GitHub release with tag `v1.0.0`, and a new version of the file on Nexus Mods |
+| Test version | `1.0.0-alpha`, `1.0.0-alpha.2` | GitHub pre-release with tag `alpha-v1.0.0`, `alpha-v1.0.0-2` |
 | CI build of any other commit or pull request | `1.0.0-dev.<run>+<commit>` | Artifact of the workflow run, kept 30 days |
 | Local build | `1.0.0` | Set `MIRRORMOD_VERSION_SUFFIX` to mark it |
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main`, every pull request, every `v*` tag and by hand:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main`, every pull request, every `v*` and `alpha-v*` tag and by hand:
 
-1. **Determine version** reads the version, checks `vcpkg.json` and `CHANGELOG.md`, and decides whether this run is a release.
+1. **Determine version** reads the version, checks `vcpkg.json` and `CHANGELOG.md`, and decides whether this run is a release, a pre-release or neither.
 2. **Build and test** builds the mod and the tests on Windows with the pinned vcpkg, runs the tests, checks the version in the DLL, and packages it:
    - `MirrorMod-<version>.zip` with `MirrorMod.dll`, `README.md`, `CHANGELOG.md`, `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and `SOURCE.txt`, which names the source code and commit as the GPL requires,
    - `MirrorMod-<version>-symbols.zip` with `MirrorMod.pdb` for crash analysis,
    - `SHA256SUMS.txt`.
 
    `MirrorFlipTest` and `AudioSwapTest` run as well but cannot fail the build, since the runners have no GPU or audio device for sure. Run them locally before a release.
-3. **Publish release** creates the tag and the GitHub release with these files, using the version's section of `CHANGELOG.md` as notes.
-4. **Upload to Nexus Mods** uploads `MirrorMod-<version>.zip` as a new version of the mod's file on Nexus Mods, with the same section of `CHANGELOG.md` as changelog, and archives the previous version. A version Nexus already has is skipped. This needs the environment `Nexus Deploy` with the secret `NEXUSMODS_API_KEY` from the [API keys page](https://www.nexusmods.com/settings/api-keys) and the variables `NEXUSMODS_MOD_ID` and `NEXUSMODS_FILE_ID`, which the Files tab of the mod page shows with the option `Advanced`. Started by hand with `nexus_check`, a run checks all of that without uploading anything:
+3. **Publish release** creates the tag and the GitHub release with these files, using the version's section of `CHANGELOG.md` as notes. For an `alpha-v*` tag it creates a pre-release.
+4. **Upload to Nexus Mods** only runs for releases. It uploads `MirrorMod-<version>.zip` as a new version of the mod's file on Nexus Mods, with the same section of `CHANGELOG.md` as changelog, and archives the previous version. A version Nexus already has is skipped. This needs the environment `Nexus Deploy` with the secret `NEXUSMODS_API_KEY` from the [API keys page](https://www.nexusmods.com/settings/api-keys) and the variables `NEXUSMODS_MOD_ID` and `NEXUSMODS_FILE_ID`, which the Files tab of the mod page shows with the option `Advanced`. Started by hand with `nexus_check`, a run checks all of that without uploading anything:
 
    ```powershell
    gh workflow run ci.yml -f nexus_check=true
@@ -279,6 +281,20 @@ The version in `project(MirrorMod VERSION x.y.z)` in [CMakeLists.txt](CMakeLists
 3. Commit and push to `main`, or merge a pull request.
 
 The CI sees that `v1.1.0` does not exist yet, builds the release and publishes it on GitHub and Nexus Mods. A push to `main` without a new version only produces a development build. Pushing a tag `v1.1.0` by hand also releases, provided it matches the version in `CMakeLists.txt`.
+
+### Test versions
+
+To have something tested before its release, raise the version as above, commit it on any branch, and push a tag with the prefix `alpha-`:
+
+```powershell
+git tag alpha-v1.1.0
+```
+
+```powershell
+git push origin alpha-v1.1.0
+```
+
+The CI builds `1.1.0-alpha` and publishes it as a GitHub pre-release, which everyone can download without an account. It does not become the latest release and is not uploaded to Nexus Mods. Number further test versions of the same version, `alpha-v1.1.0-2` becomes `1.1.0-alpha.2`.
 
 ## Contributing
 
