@@ -163,6 +163,11 @@ void MirrorMod::OnEngineInitialized() {
         Log::Warning(c_Log, "Scene events failed: {}. Mirroring after loading relies on the timeout.", s_Error);
     }
 
+    // Even with the mirror off, so that it can be switched on in the middle of a level.
+    if (!HudMirror::WatchPip(&s_Error)) {
+        Log::Warning(c_Log, "Watching the picture-in-picture failed: {}", s_Error);
+    }
+
     // Registered here rather than in Init, so that it runs after the SDK's own DrawScaleform detour.
     // This detour ends the chain because it has to call the original function itself.
     Hooks::DrawScaleform->AddDetour(this, &MirrorMod::DrawScaleform);

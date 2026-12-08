@@ -31,7 +31,7 @@ The UI is not mirrored, so everything in it that refers to the world has to be m
 - Most world-anchored elements get their screen position from one engine function, `0xA15970`. Mirroring its result moves them and leaves their text alone.
 - Other elements are placed around 47 or the screen center. They go through the generic setters of UI controls, which are told apart by their return address.
 - The two maps are Scaleform containers. A negative scale mirrors a whole map with its markers, and the markers are then turned back one by one to stay readable. Markers that turn with their entity stay mirrored, because that is what reverses their direction.
-- The picture-in-picture is part of the world image, so it is drawn in the opposite corner and the flip brings it back. Its rectangle is only sent while a level loads, so toggling the mod has to send it again.
+- The picture-in-picture is part of the world image, so it is drawn in the opposite corner and the flip brings it back. Its rectangle is only sent while a level loads, so toggling the mod has to send it again. The hook on it is therefore enabled when the game starts, unlike the others, which wait until the mirror is switched on for the first time.
 
 ## Addresses inside the game
 

@@ -318,6 +318,8 @@ int main() {
     HudMirror::SetActive(true);
     Check(HudMirror::GetStats().m_ProjectedPoints == 0, "nothing was hooked");
 
+    Check(!HudMirror::WatchPip(&s_Error), "and neither is the picture-in-picture watched");
+
     HudMirror::RefreshPip();
     Check(true, "without a known rectangle nothing is sent");
 
