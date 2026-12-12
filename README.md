@@ -8,7 +8,7 @@ A mirror mode for HITMAN: World of Assassination, built as a [ZHM Mod SDK](https
 
 | MirrorMod | ZHM Mod SDK | Game version |
 |---|---|---|
-| 1.1.1 | v4.2.1 | 3.290.1.0, 3.300.0.0, 3.300.1.0 |
+| 1.2.0 | v4.2.1 | 3.290.1.0, 3.300.0.0, 3.300.1.0 |
 | 1.1.0 | v4.2.1 | 3.290.1.0, 3.300.0.0 |
 | 1.0.0 | v4.2.1 | 3.290.1.0 |
 
@@ -305,6 +305,8 @@ Pull requests are welcome. Please keep the code free of SDK dependencies outside
 # Credits
 
 Built on the [ZHM Mod SDK](https://github.com/OrfeasZ/ZHMModSDK) by OrfeasZ and contributors. Uses MinHook, Dear ImGui, ImPlot, {fmt} and DirectX-Headers, see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+
+Great Thanks to Iw23J for testing on the epic launcher!
 
 # License
 
