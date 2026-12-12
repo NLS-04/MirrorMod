@@ -8,7 +8,7 @@ A mirror mode for HITMAN: World of Assassination, built as a [ZHM Mod SDK](https
 
 | MirrorMod | ZHM Mod SDK | Game version |
 |---|---|---|
-| 1.1.1 | v4.2.1 | 3.290.1.0, 3.300.0.0 |
+| 1.1.1 | v4.2.1 | 3.290.1.0, 3.300.0.0, 3.300.1.0 |
 | 1.1.0 | v4.2.1 | 3.290.1.0, 3.300.0.0 |
 | 1.0.0 | v4.2.1 | 3.290.1.0 |
 
@@ -87,7 +87,7 @@ Valid values for `toggle_key`: `A`-`Z`, `0`-`9`, `F1`-`F24`, `Numpad0`-`Numpad9`
 - Some icons on the vertically mirrored pause menu map, such as the briefcase, are upside down.
 - The audio swap applies to all sound of the game, including menus.
 - Menus with a 3D background are mirrored.
-- The mod was made with the Steam builds of the game versions in the table above. In any other build, such as the one from Epic Games or one after a game update, it searches for the code it needs. Parts whose code is not found switch themselves off instead of crashing, until the mod is updated.
+- The mod knows the Steam builds of the game versions in the table above, and from 3.300.1.0 on also the Epic Games build. In any other build, such as one after a game update, it searches for the code it needs. Parts whose code is not found switch themselves off instead of crashing, until the mod is updated.
 - Switch the mod off before unloading it in the SDK menu, since GPU work may still be in flight.
 
 ## Troubleshooting
@@ -219,9 +219,9 @@ All addresses are relative to the game's executable and listed next to their use
 
 The addresses of one part of the mod form a group. It takes the known build in which the first bytes of all its functions match. If there is none, it searches for every pattern, which takes about a quarter of a second in total. A pattern has to match exactly once, and a group with a missing address switches its part of the mod off.
 
-So a new build may work without any change. Switch on `Verbose log` to see what was found. The addresses listed there are the RVAs to add if the build should become a known one, which saves the search: give it an entry in `GameVersions.h`, and every address a value. A build from another launcher is an entry like any other. If a pattern is not found, the code around it has changed and has to be looked at. `Record UI trace` shows which game code writes which UI values.
+So a new build may work without any change. Switch on `Verbose log` to see what was found. The addresses listed there are the RVAs to add if the build should become a known one, which saves the search: give it an entry in `GameVersions.h`, and every address a value. A build from another launcher is an entry like any other, with the addresses from the verbose log of a player who has it. If a pattern is not found, the code around it has changed and has to be looked at. `Record UI trace` shows which game code writes which UI values.
 
-`AddressTest` checks all of that without starting the game. It needs the newest build listed in `GameVersions.h`:
+`AddressTest` checks all of that without starting the game. It needs the executable of the build named by `c_Tested` in [AddressTest.cpp](tests/AddressTest.cpp). That is the newest Steam build, so point it at a new one:
 
 ```powershell
 $env:MIRRORMOD_GAME_EXE = "C:\Steam\steamapps\common\HITMAN 3\Retail\HITMAN3.exe"

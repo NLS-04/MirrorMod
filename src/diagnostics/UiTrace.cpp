@@ -394,15 +394,15 @@ namespace {
     AddressGroup g_Addresses("trace");
 
     GameAddress g_InvokeAddress(
-        g_Addresses, "generic UI invoke", { 0x12E060, 0x12E330 },
+        g_Addresses, "generic UI invoke", { 0x12E060, 0x12E330, 0x12E570, 0x12DE90 },
         "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 56 41 57 48 8D 6C 24 C1 48 81 EC A0 00 00 00 48 8B F9"
     );
     GameAddress g_ObjectWrapperAddress(
-        g_Addresses, "typed object wrapper", { 0x142F430, 0x1436A20 },
+        g_Addresses, "typed object wrapper", { 0x142F430, 0x1436A20, 0x1437070, 0x142C020 },
         "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 60 48 8B 41 60 48 8B F9 48 83 C1 60 49 8B D8"
     );
     GameAddress g_DataWrapperAddress(
-        g_Addresses, "data wrapper", { 0x1437950, 0x143EF40 },
+        g_Addresses, "data wrapper", { 0x1437950, 0x143EF40, 0x143F590, 0x1434540 },
         "48 89 5C 24 08 48 89 74 24 10 57 48 81 EC 90 00 00 00 66 0F 6F 05 ? ? ? ? 48 8B DA 33 F6 48 8D 54 24 60"
     );
 

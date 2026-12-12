@@ -30,67 +30,67 @@ namespace {
 
     // The hooked functions.
     GameAddress g_ProjectAddress(
-        g_Addresses, "world to HUD projection", { 0xA15970, 0xA1AE90 },
+        g_Addresses, "world to HUD projection", { 0xA15970, 0xA1AE90, 0xA18A50, 0xA1A5F0 },
         "48 8B C4 48 89 48 08 55 53 56 57 41 54 41 56 48 8D 68 C8 48 81 EC 08 01 00 00 F7 41 6C 00 00 08 00"
     );
     GameAddress g_PipViewportAddress(
-        g_Addresses, "picture-in-picture viewport", { 0xA2D760, 0xA30090 },
+        g_Addresses, "picture-in-picture viewport", { 0xA2D760, 0xA30090, 0xA305D0, 0xA2F7F0 },
         "48 83 EC 38 0F 10 89 B8 00 00 00 0F 28 02 0F 2E C8 0F 11 4C 24 20 0F 11 81 B8 00 00 00"
     );
     GameAddress g_SetDisplayInfoAddress(
-        g_Addresses, "display info setter", { 0x169F920, 0x16A6EE0 },
+        g_Addresses, "display info setter", { 0x169F920, 0x16A6EE0, 0x16A75C0, 0x169D8C0 },
         "4C 8B DC 55 57 49 8D 6B C8 48 81 EC 28 01 00 00 48 8B 4A 28 49 8B F8 8B 81 90 00 00 00"
     );
     GameAddress g_SetPositionAddress(
-        g_Addresses, "UI control position", { 0x14306B0, 0x1437CA0 },
+        g_Addresses, "UI control position", { 0x14306B0, 0x1437CA0, 0x14382F0, 0x142D2A0 },
         "48 81 EC 18 01 00 00 F3 0F 10 81 D0 01 00 00 0F 2E 02 75 20 F3 0F 10 81 D4 01 00 00"
     );
     GameAddress g_SetRotationAddress(
-        g_Addresses, "UI control rotation", { 0x1430810, 0x1437E00 },
+        g_Addresses, "UI control rotation", { 0x1430810, 0x1437E00, 0x1438450, 0x142D400 },
         "48 81 EC 18 01 00 00 F3 0F 10 81 DC 01 00 00 0F 2E 02 75 20 F3 0F 10 81 E0 01 00 00"
     );
     GameAddress g_SetLayoutOffsetAddress(
-        g_Addresses, "UI control layout offset", { 0x1430080, 0x1437670 },
+        g_Addresses, "UI control layout offset", { 0x1430080, 0x1437670, 0x1437CC0, 0x142CC70 },
         "40 53 48 83 EC 20 F2 0F 10 02 48 8B D9 F2 0F 11 81 DC 00 00 00 8B 42 08 89 81 E4 00 00 00"
     );
 
     // Where the engine returns to, which tells the elements apart inside the generic setters.
     GameAddress g_TiltedPromptReturn(
-        g_Addresses, "return of the tilted prompt", { 0x1430CD5, 0x14382C5 },
+        g_Addresses, "return of the tilted prompt", { 0x1430CD5, 0x14382C5, 0x1438915, 0x142D8C5 },
         "4C 8D 44 24 60 48 8B 53 20 48 8B 4B 10 E8 ? ? ? ? 48 8D 0D ? ? ? ? FF 15 ? ? ? ? 4C 8D 9C 24 E0 02 00 00 49 8B 5B 20", 18
     );
     GameAddress g_FlatPromptReturn(
-        g_Addresses, "return of the flat prompt", { 0xB450F1, 0xB47901 },
+        g_Addresses, "return of the flat prompt", { 0xB450F1, 0xB47901, 0xB47E41, 0xB48011 },
         "F3 0F 11 8D 98 00 00 00 C7 85 9C 00 00 00 00 00 00 00 48 8B 01 FF 50 40 80 7B 18 00 48 8B 43 88 8B 40 18", 24
     );
     GameAddress g_AttentionLayoutReturn(
-        g_Addresses, "return of the attention ring layout", { 0xAAB75D, 0xAAE09D },
+        g_Addresses, "return of the attention ring layout", { 0xAAB75D, 0xAAE09D, 0xAAE5DD, 0xAADF9D },
         "89 44 24 38 0F 14 C1 F2 0F 11 44 24 30 48 8B 01 FF 50 68 EB 39 E8 ? ? ? ? 84 C0 74 30 49 8B 4F 48", 19
     );
     GameAddress g_LayoutPositionReturn(
-        g_Addresses, "return of the layout to the position", { 0x142CFC0, 0x14345B0 },
+        g_Addresses, "return of the layout to the position", { 0x142CFC0, 0x14345B0, 0x1434C00, 0x1429BB0 },
         "8B 44 24 38 89 44 24 28 48 8B 01 0F 14 CA F2 0F 11 4C 24 20 FF 50 40 48 83 C4 40 5B C3", 23
     );
 
     // The red markers showing where a hit came from. The engine puts them at (r sin a, -r cos a) around the screen center
     // and rotates them by a, so negating x and the rotation is exactly the marker for the mirrored direction.
     GameAddress g_HitMarkerRotationReturn(
-        g_Addresses, "return of the hit marker rotation", { 0xA0F3EF, 0xA123BF },
+        g_Addresses, "return of the hit marker rotation", { 0xA0F3EF, 0xA123BF, 0xA124CF, 0xA116EF },
         "49 8B 06 49 8B D7 49 8B CE FF 50 50 48 8B 4C 1F 48 48 8D 54 24 3C 48 83 C1 60 C7 44 24 28 00 00 00 00", 12
     );
     GameAddress g_HitMarkerOffsetReturn(
-        g_Addresses, "return of the hit marker offset", { 0xA0F421, 0xA123F1 },
+        g_Addresses, "return of the hit marker offset", { 0xA0F421, 0xA123F1, 0xA12501, 0xA11721 },
         "89 44 24 44 48 8B 01 FF 50 68 F3 0F 10 B4 24 90 01 00 00 F3 0F 10 BC 24 98 01 00 00", 10
     );
 
     // The attention wedges around 47. One function sets their angle in five places, and the range covers them all. It begins
     // where the first call returns, in 3.290.1.0 somewhat earlier, and the pattern of its end is the last call.
     GameAddress g_WedgeCodeBegin(
-        g_Addresses, "begin of the attention wedges", { 0xAAAB90, 0xAAD916 },
+        g_Addresses, "begin of the attention wedges", { 0xAAAB90, 0xAAD916, 0xAADE56, 0xAAD816 },
         "66 89 85 04 03 00 00 F3 0F 5A C8 F2 0F 11 8D 40 02 00 00 E8 ? ? ? ? 8B 45 B8 4C 8D 4C 24 40 66 0F 6F 05 ? ? ? ?", 24
     );
     GameAddress g_WedgeCodeEnd(
-        g_Addresses, "end of the attention wedges", { 0xAAB560, 0xAADEA0 },
+        g_Addresses, "end of the attention wedges", { 0xAAB560, 0xAADEA0, 0xAAE3E0, 0xAADDA0 },
         "C7 85 0C 01 00 00 00 00 80 3F 66 89 BD 14 01 00 00 44 88 AD 16 01 00 00 E8 ? ? ? ? 8B 45 88 C1 E8 06 A8 01", 89
     );
 

@@ -2,10 +2,11 @@
 
 ## [1.1.1] - 2026-12-08
 
-Built against ZHM Mod SDK v4.2.1, for game versions 3.290.1.0 and 3.300.0.0.
+Built against ZHM Mod SDK v4.2.1, for game versions 3.290.1.0, 3.300.0.0 and 3.300.1.0.
 
 ### Added
 
+- Support for game version 3.300.1.0, from Steam and from Epic Games. With 1.1.0 the HUD corrections, the minimap, the map in the pause menu, the shoulder swap and the end of the loading screen were off there.
 - In a build of the game the mod does not know, such as the one from Epic Games, it searches for the code it needs instead of switching the affected parts off right away.
 - The log and the About section name the launcher the game belongs to.
 - The verbose log lists how each address inside the game was found: by its known place, by the search, or not at all.

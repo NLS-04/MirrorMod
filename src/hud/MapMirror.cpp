@@ -27,114 +27,114 @@ namespace {
 
     // The hooked functions.
     GameAddress g_MapUpdateAddress(
-        g_Addresses, "map update", { 0xA67120, 0xA69A50 },
+        g_Addresses, "map update", { 0xA67120, 0xA69A50, 0xA69F90, 0xA691B0 },
         "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 48 8B EC 48 81 EC 80 00 00 00 0F 10 02"
     );
     GameAddress g_HoverPlaceAddress(
-        g_Addresses, "map hover popup", { 0xA692C0, 0xA6BBF0 },
+        g_Addresses, "map hover popup", { 0xA692C0, 0xA6BBF0, 0xA6C130, 0xA6B350 },
         "48 89 5C 24 10 55 48 8D 6C 24 A9 48 81 EC A0 00 00 00 48 8B D9 84 D2 0F 84 ? ? ? ? 48 8D 05 ? ? ? ?"
     );
     GameAddress g_SetScaleAddress(
-        g_Addresses, "UI control scale", { 0x1431290, 0x1438880 },
+        g_Addresses, "UI control scale", { 0x1431290, 0x1438880, 0x1438ED0, 0x142DE80 },
         "48 8B C4 53 48 81 EC 10 01 00 00 F3 0F 10 4A 04 0F 57 C0 48 8B 99 B8 01 00 00 48 8D 0D ? ? ? ?"
     );
 
     // Functions the mod calls itself.
     GameAddress g_GetDisplayInfoAddress(
-        g_Addresses, "display info getter", { 0x16869D0, 0x168DF90 },
+        g_Addresses, "display info getter", { 0x16869D0, 0x168DF90, 0x168E670, 0x1684970 },
         "4C 8B DC 49 89 5B 10 49 89 7B 18 55 49 8D 6B 88 48 81 EC 70 01 00 00 48 8B 4A 28 49 8B D8"
     );
     GameAddress g_GetMemberAddress(
-        g_Addresses, "member getter", { 0x1424900, 0x142BEF0 },
+        g_Addresses, "member getter", { 0x1424900, 0x142BEF0, 0x142C540, 0x14214F0 },
         "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 60 48 8B F9 49 8B D8 48 8D 0D ? ? ? ?"
     );
     GameAddress g_ReleaseValueAddress(
-        g_Addresses, "value release", { 0x16919D0, 0x1698F90 },
+        g_Addresses, "value release", { 0x16919D0, 0x1698F90, 0x1699670, 0x168F970 },
         "40 53 48 83 EC 20 8B 42 18 48 8B DA 25 8F 00 00 00 83 C0 FA 83 F8 05 77 4E 48 8D 15 ? ? ? ?"
     );
     GameAddress g_LayoutPositionAddress(
-        g_Addresses, "layout position", { 0x142DA20, 0x1435010 },
+        g_Addresses, "layout position", { 0x142DA20, 0x1435010, 0x1435660, 0x142A610 },
         "40 55 56 41 56 48 8D 6C 24 B9 48 81 EC A0 00 00 00 4C 8B F2 48 8B F1 45 84 C0 75 68"
     );
 
     // Callers of the layout setter that belong to the maps: the map layer, and the three kinds of markers on it.
     GameAddress g_MapPanReturn(
-        g_Addresses, "return of the map pan", { 0xA673DD, 0xA69D0D },
+        g_Addresses, "return of the map pan", { 0xA673DD, 0xA69D0D, 0xA6A24D, 0xA6946D },
         "F2 0F 11 4D A0 89 45 A8 48 8B 01 FF 50 68 0F 28 74 24 70 4C 8D 9C 24 80 00 00 00 49 8B 5B 10", 14
     );
     GameAddress g_TrackerReturn(
-        g_Addresses, "return of a map marker", { 0x876FCB, 0x87944B },
+        g_Addresses, "return of a map marker", { 0x876FCB, 0x87944B, 0x88121B, 0x87922B },
         "48 8B 88 88 00 00 00 48 8B 41 60 48 83 C1 60 FF 50 68 48 8B 0B F3 0F 10 45 F0 0F 2E 81 BC 00 00 00", 18
     );
     GameAddress g_NorthTrackerReturn(
-        g_Addresses, "return of the north marker", { 0x878373, 0x87A7F3 },
+        g_Addresses, "return of the north marker", { 0x878373, 0x87A7F3, 0x8825C3, 0x87A5D3 },
         "89 83 B8 00 00 00 48 8B 01 FF 50 68 F3 0F 10 45 E0 0F 2E 83 BC 00 00 00 F3 0F 10 55 E4", 12
     );
     GameAddress g_PlayerTrackerReturn(
-        g_Addresses, "return of the player marker", { 0xA18D20, 0xA19630 },
+        g_Addresses, "return of the player marker", { 0xA18D20, 0xA19630, 0xA1BE00, 0xA18D90 },
         "48 8B 8B 88 00 00 00 48 83 C1 60 48 8B 01 FF 50 68 E9 ? ? ? ? F2 0F 10 4D A0 8B 45 A8 F2 0F 11 8B BC 00 00 00", 17
     );
 
     // Callers of the rotation setter that turn the map layer.
     GameAddress g_MapRotationReturn(
-        g_Addresses, "return of the map rotation", { 0xA672B7, 0xA69BE7 },
+        g_Addresses, "return of the map rotation", { 0xA672B7, 0xA69BE7, 0xA6A127, 0xA69347 },
         "48 8B 07 48 8B D6 48 8B CF FF 50 50 48 8B 03 48 8D 55 B0 48 8B CB FF 90 20 01 00 00", 12
     );
     GameAddress g_MapRotationAltReturn(
-        g_Addresses, "return of the other map rotation", { 0xA67373, 0xA69CA3 },
+        g_Addresses, "return of the other map rotation", { 0xA67373, 0xA69CA3, 0xA6A1E3, 0xA69403 },
         "74 0C 48 8B 07 48 8B D6 48 8B CF FF 50 50 48 8B 03 48 8D 55 C0 48 8B CB 0F 29 75 C0", 14
     );
 
     // Callers of the scale setter: the map layer's base scale, and the zoom of the pause menu's map.
     GameAddress g_MapScaleReturn(
-        g_Addresses, "return of the map scale", { 0xA66EA6, 0xA697D6 },
+        g_Addresses, "return of the map scale", { 0xA66EA6, 0xA697D6, 0xA69D16, 0xA68F36 },
         "0F 14 CA F2 0F 11 4C 24 20 48 8B 01 FF 50 48 48 8B 03 48 8B CB FF 90 18 01 00 00 48 8B 4B 58", 15
     );
     GameAddress g_FullMapZoomReturn(
-        g_Addresses, "return of the pause map zoom", { 0xA6912F, 0xA6BA5F },
+        g_Addresses, "return of the pause map zoom", { 0xA6912F, 0xA6BA5F, 0xA6BF9F, 0xA6B1BF },
         "0F C6 CA 55 0F 14 C1 F2 0F 11 44 24 20 48 8B 01 FF 50 48 48 8B CB 48 83 C4 40 5B E9 ? ? ? ?", 19
     );
 
     // Also callers of the scale setter: all markers after a zoom, and a single one that becomes visible.
     GameAddress g_TrackerScaleReturn(
-        g_Addresses, "return of the marker scale", { 0xA0AE60, 0xA0DA00 },
+        g_Addresses, "return of the marker scale", { 0xA0AE60, 0xA0DA00, 0xA0DF40, 0xA0D160 },
         "0F 14 C1 F2 0F 11 44 24 48 48 8B 01 FF 50 48 45 84 ED 74 27 48 8B 4C 37 08 44 8B 85 90 00 00 00", 15
     );
     GameAddress g_SingleTrackerScaleReturn(
-        g_Addresses, "return of a single marker scale", { 0xA0A9A6, 0xA0D546 },
+        g_Addresses, "return of a single marker scale", { 0xA0A9A6, 0xA0D546, 0xA0DA86, 0xA0CCA6 },
         "48 83 C1 60 89 44 24 28 0F 14 D1 F2 0F 11 54 24 20 48 8B 01 FF 50 48 48 83 C4 48 C3", 23
     );
 
     // Callers of the map update that move the pause menu's map by the player's input.
     GameAddress g_MapMouseDragReturn(
-        g_Addresses, "return of the map mouse drag", { 0xA670FD, 0xA69A2D },
+        g_Addresses, "return of the map mouse drag", { 0xA670FD, 0xA69A2D, 0xA69F6D, 0xA6918D },
         "0F 58 96 A0 00 00 00 0F 29 54 24 40 E8 ? ? ? ? 44 0F 28 84 24 80 00 00 00 0F 28 B4 24 90 00 00 00", 17
     );
     GameAddress g_MapStickPanReturn(
-        g_Addresses, "return of the map stick pan", { 0xA67F38, 0xA6A868 },
+        g_Addresses, "return of the map stick pan", { 0xA67F38, 0xA6A868, 0xA6ADA8, 0xA69FC8 },
         "0F 29 44 24 20 0F 58 83 A0 00 00 00 0F 29 44 24 20 E8 ? ? ? ? 48 8D 93 D0 00 00 00 48 8B CB E8 ? ? ? ?", 22
     );
     GameAddress g_MapScrollPanReturn(
-        g_Addresses, "return of the map scroll pan", { 0xA67FAE, 0xA6A8DE },
+        g_Addresses, "return of the map scroll pan", { 0xA67FAE, 0xA6A8DE, 0xA6AE1E, 0xA6A03E },
         "0F 58 93 A0 00 00 00 0F 29 54 24 20 E8 ? ? ? ? 48 8B 8B 60 01 00 00 48 8B 74 24 58 48 85 C9", 17
     );
 
     // Where the popup shown while hovering a marker on the pause menu's map is placed.
     GameAddress g_HoverPlaceReturn(
-        g_Addresses, "return of the hover popup place", { 0xA6943C, 0xA6BD6C },
+        g_Addresses, "return of the hover popup place", { 0xA6943C, 0xA6BD6C, 0xA6C2AC, 0xA6B4CC },
         "F3 0F 58 83 90 01 00 00 F3 0F 11 4D DB F3 0F 11 45 D7 48 8B 01 FF 50 68 0F 28 B4 24 90 00 00 00", 24
     );
 
     // The engine's only ZUIMapTrackerManager. It owns the markers and hands them to whichever map is shown.
     GameAddress g_TrackerManagerAddress(
-        g_Addresses, "map tracker manager", { 0x315B260, 0x3167600 },
+        g_Addresses, "map tracker manager", { 0x315B260, 0x3167600, 0x31675C0, 0x3159480 },
         "0F 29 44 24 20 0F 10 00 0F 29 44 24 30 74 19 48 8D 54 24 30 48 8D 0D ? ? ? ? E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 48 8B CB E8 ? ? ? "
         "?", 23, GameAddress::Kind::Reference
     );
 
     // The lock the engine holds while it touches Scaleform objects.
     GameAddress g_GfxLockAddress(
-        g_Addresses, "Scaleform lock", { 0x4620F88, 0x462D438 },
+        g_Addresses, "Scaleform lock", { 0x4620F88, 0x462D438, 0x462D3F8, 0x461F0F8 },
         "48 81 EC A0 00 00 00 48 8B F9 49 8B F1 48 8D 0D ? ? ? ? 49 8B D8 4C 8B F2 FF 15 ? ? ? ? 66 0F 6F 05 ? ? ? ?", 16, GameAddress::Kind::Reference
     );
 

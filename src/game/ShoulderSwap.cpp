@@ -36,7 +36,7 @@ namespace {
     // The end of the game's own swap handler, which contains every offset of the camera used here. It is never called or
     // hooked, but finding it unchanged proves the offsets, so all of it is compared in a known build too.
     GameAddress g_SwapCode(
-        g_Addresses, "shoulder swap code", { 0x2FE8D3, 0x318C53 },
+        g_Addresses, "shoulder swap code", { 0x2FE8D3, 0x318C53, 0x300DE3, 0x300723 },
         "48 8B 83 B0 13 00 00 48 8B 88 D8 02 00 00 0F B6 81 34 08 00 00 84 C0 C6 81 71 07 00 00 00 41 0F 94 C0 41 3A "
         "C0 74 40 48 8B 41 10 C7 81 28 08 00 00 00 00 80 3F 48 8B 90 80 02 00 00 48 85 D2 74 09 8B 42 28 89 81 28 08 "
         "00 00 8B 81 DC 08 00 00 89 81 30 08 00 00 44 88 81 34 08 00 00 C7 81 2C 08 00 00 00 00 00 00",

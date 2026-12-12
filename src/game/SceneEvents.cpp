@@ -13,11 +13,12 @@ namespace {
 
     // The function raising the engine's named events, and the name it receives. The pattern of the name is its text.
     GameAddress g_RaiseEventAddress(
-        g_Addresses, "named event dispatcher", { 0xF0F7C0, 0xF16060 },
+        g_Addresses, "named event dispatcher", { 0xF0F7C0, 0xF16060, 0xF16420, 0xF145F0 },
         "48 89 5C 24 08 57 48 83 EC 30 0F 10 05 ? ? ? ? 4C 8B 41 48 48 8B FA 48 8B D9 0F 11 44 24 20"
     );
     GameAddress g_LoadScreenGoneName(
-        g_Addresses, "name LoadScreenGone", { 0x1D4D370, 0x1D55970 }, "4C 6F 61 64 53 63 72 65 65 6E 47 6F 6E 65 00", 0, GameAddress::Kind::Constant
+        g_Addresses, "name LoadScreenGone", { 0x1D4D370, 0x1D55970, 0x1D55980, 0x1D4AEA0 },
+        "4C 6F 61 64 53 63 72 65 65 6E 47 6F 6E 65 00", 0, GameAddress::Kind::Constant
     );
 
     constexpr size_t c_ZStringChars = 0x8;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Checks every address and pattern against the game's real executable, which is only read and never run. Set
-// MIRRORMOD_GAME_EXE to its path. It has to be the newest build in GameVersions.
+// MIRRORMOD_GAME_EXE to its path. It has to be the build named by c_Tested.
 
 #include "TestSupport.h"
 
@@ -23,7 +23,8 @@
 
 namespace {
     constexpr int c_Skipped = 77;
-    constexpr size_t c_Newest = GameVersions::Count - 1;
+    // The newest Steam build. The Epic Games builds come from the verbose logs of players, since there is no executable here.
+    constexpr size_t c_Tested = GameVersions::Steam_3_300_1_0;
 
     const IMAGE_NT_HEADERS* Headers(const uint8_t* p_Module) {
         return reinterpret_cast<const IMAGE_NT_HEADERS*>(p_Module + reinterpret_cast<const IMAGE_DOS_HEADER*>(p_Module)->e_lfanew);
@@ -71,7 +72,7 @@ namespace {
 
         for (const AddressGroup* s_Group : AddressGroup::All()) {
             for (const GameAddress* s_Address : s_Group->GetAddresses()) {
-                const uintptr_t s_Expected = s_Address->GetKnownRva(c_Newest) + p_Shift;
+                const uintptr_t s_Expected = s_Address->GetKnownRva(c_Tested) + p_Shift;
                 Check(
                     s_Address->GetRva() == s_Expected,
                     std::format("{}: {}: {} is at {:#x}, found {:#x}", p_Name, s_Group->GetName(), s_Address->GetLabel(), s_Expected, s_Address->GetRva())
@@ -180,7 +181,7 @@ int main() {
 
     printf("[INFO] %zu addresses in %zu groups\n", s_AddressCount, AddressGroup::All().size());
 
-    CheckBuild(MakeBuild(s_Game, 0), 0, GameVersions::c_Names[c_Newest]);
+    CheckBuild(MakeBuild(s_Game, 0), 0, GameVersions::c_Names[c_Tested]);
     Log::SetVerbose(true);
     AddressGroup::LogAllDetails();
     Log::SetVerbose(false);
